@@ -8,11 +8,25 @@ export function getEnv() {
   const jwtSecret = process.env.JWT_SECRET || '';
   const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '1d';
 
+  const smtpHost = process.env.SMTP_HOST?.trim() || '';
+  const smtpPort = Number(process.env.SMTP_PORT || 587);
+  const smtpUser = process.env.SMTP_USER?.trim() || '';
+  const smtpPass = process.env.SMTP_PASS || '';
+  const emailFrom = process.env.EMAIL_FROM?.trim() || '';
+  const passwordResetUrl =
+    process.env.PASSWORD_RESET_URL?.trim() || 'streakup://reset-password';
+
   return {
     port: Number.isFinite(port) && port > 0 ? port : 5000,
     mongodbUri,
     jwtSecret,
     jwtExpiresIn,
+    smtpHost,
+    smtpPort: Number.isFinite(smtpPort) && smtpPort > 0 ? smtpPort : 587,
+    smtpUser,
+    smtpPass,
+    emailFrom,
+    passwordResetUrl,
     nodeEnv: process.env.NODE_ENV || 'development',
   };
 }

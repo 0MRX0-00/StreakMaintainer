@@ -5,6 +5,10 @@ export interface IUser extends Document {
   fullName: string;
   email: string;
   passwordHash: string;
+  tokenVersion: number;
+  reminderEnabled: boolean;
+  reminderHour: number;
+  reminderMinute: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +33,26 @@ const userSchema = new Schema<IUser>(
       type: String,
       required: [true, 'Password hash is required'],
       select: false,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    reminderEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    reminderHour: {
+      type: Number,
+      default: 20,
+      min: 0,
+      max: 23,
+    },
+    reminderMinute: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 59,
     },
   },
   {

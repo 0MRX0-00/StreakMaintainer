@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -61,117 +60,106 @@ export default function RegisterScreen() {
   }
 
   return (
-    <LinearGradient
-      colors={[Colors.bgDeep, Colors.bgMid, Colors.bgLight]}
-      style={styles.flex}
-    >
-      <SafeAreaView style={styles.flex}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.flex}
+    <SafeAreaView style={styles.screen}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.header}>
-              <View style={styles.iconBadge}>
-                <Ionicons name="shield-checkmark" size={28} color={Colors.accentOrchid} />
-              </View>
-              <Text style={styles.title}>Begin Your Quest</Text>
-              <Text style={styles.subtitle}>
-                Create your StreakUp account to start leveling up.
-              </Text>
+          <View style={styles.header}>
+            <View style={styles.iconBadge}>
+              <Ionicons name="shield-checkmark" size={28} color={Colors.lightViolet} />
             </View>
+            <Text style={styles.title}>Begin Your Quest</Text>
+            <Text style={styles.subtitle}>
+              Create your StreakUp account to start leveling up.
+            </Text>
+          </View>
 
-            <View style={styles.card}>
-              <Text style={styles.label}>Full Name</Text>
-              <TextInput
-                style={styles.input}
-                value={fullName}
-                onChangeText={setFullName}
-                placeholder="Alex Mercer"
-                placeholderTextColor={Colors.textMuted}
-                autoCapitalize="words"
-              />
+          <View style={styles.card}>
+            <Text style={styles.label}>Full Name</Text>
+            <TextInput
+              style={styles.input}
+              value={fullName}
+              onChangeText={setFullName}
+              placeholder="Alex Mercer"
+              placeholderTextColor={Colors.textSecondary}
+              autoCapitalize="words"
+            />
 
-              <Text style={styles.label}>Email Address</Text>
-              <TextInput
-                style={styles.input}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                placeholderTextColor={Colors.textMuted}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
+            <Text style={styles.label}>Email Address</Text>
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              placeholderTextColor={Colors.textSecondary}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
 
-              <Text style={styles.label}>Password (min 8 characters)</Text>
-              <TextInput
-                style={styles.input}
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Create a strong password"
-                placeholderTextColor={Colors.textMuted}
-                secureTextEntry
-                autoCapitalize="none"
-              />
+            <Text style={styles.label}>Password (min 8 characters)</Text>
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Create a strong password"
+              placeholderTextColor={Colors.textSecondary}
+              secureTextEntry
+              autoCapitalize="none"
+            />
 
-              <Text style={styles.label}>Confirm Password</Text>
-              <TextInput
-                style={styles.input}
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                placeholder="Re-enter your password"
-                placeholderTextColor={Colors.textMuted}
-                secureTextEntry
-                autoCapitalize="none"
-                onSubmitEditing={handleRegister}
-              />
+            <Text style={styles.label}>Confirm Password</Text>
+            <TextInput
+              style={styles.input}
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="Re-enter your password"
+              placeholderTextColor={Colors.textSecondary}
+              secureTextEntry
+              autoCapitalize="none"
+              onSubmitEditing={handleRegister}
+            />
 
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-              <Pressable
-                onPress={handleRegister}
-                disabled={isSubmitting}
-                style={({ pressed }) => [
-                  styles.submitWrap,
-                  pressed && { opacity: 0.9 },
-                  isSubmitting && { opacity: 0.65 },
-                ]}
-              >
-                <LinearGradient
-                  colors={[Colors.accentPurple, Colors.accentMagenta]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.submitBtn}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.submitText}>Create Account</Text>
-                  )}
-                </LinearGradient>
-              </Pressable>
+            <Pressable
+              onPress={handleRegister}
+              disabled={isSubmitting}
+              style={({ pressed }) => [
+                styles.submitBtn,
+                pressed && { opacity: 0.9 },
+                isSubmitting && { opacity: 0.65 },
+              ]}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator color={Colors.textPrimary} />
+              ) : (
+                <Text style={styles.submitText}>Create Account</Text>
+              )}
+            </Pressable>
 
-              <View style={styles.footerRow}>
-                <Text style={styles.footerText}>Already have an account? </Text>
-                <Link href="/(auth)/login" asChild>
-                  <Pressable>
-                    <Text style={styles.footerLink}>Login</Text>
-                  </Pressable>
-                </Link>
-              </View>
+            <View style={styles.footerRow}>
+              <Text style={styles.footerText}>Already have an account? </Text>
+              <Link href="/(auth)/login" asChild>
+                <Pressable>
+                  <Text style={styles.footerLink}>Login</Text>
+                </Pressable>
+              </Link>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </LinearGradient>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
@@ -186,9 +174,9 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 18,
-    backgroundColor: Colors.accentVioletSoft,
+    backgroundColor: Colors.cardBackground,
     borderWidth: 1,
-    borderColor: Colors.accentViolet,
+    borderColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -205,7 +193,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   card: {
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.cardBackground,
     borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -219,7 +207,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   input: {
-    backgroundColor: Colors.bgDeep,
+    backgroundColor: Colors.secondaryBackground,
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radii.md,
@@ -229,21 +217,19 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   errorText: {
-    color: Colors.danger,
+    color: Colors.error,
     fontSize: 13,
     marginTop: 12,
   },
-  submitWrap: {
+  submitBtn: {
     marginTop: Spacing.lg,
     borderRadius: Radii.md,
-    overflow: 'hidden',
-  },
-  submitBtn: {
+    backgroundColor: Colors.primary,
     paddingVertical: 15,
     alignItems: 'center',
   },
   submitText: {
-    color: '#FFFFFF',
+    color: Colors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -257,7 +243,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   footerLink: {
-    color: Colors.accentOrchid,
+    color: Colors.lightViolet,
     fontSize: 14,
     fontWeight: '700',
   },

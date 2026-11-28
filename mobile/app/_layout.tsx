@@ -14,19 +14,26 @@ function RootNavigationGuard() {
   useEffect(() => {
     if (isHydrating) return;
 
-    const inAuthGroup = segments[0] === '(auth)';
+    const segmentList = segments as string[];
+    const inAuthGroup = segmentList[0] === '(auth)';
 
     if (!user && !inAuthGroup) {
       router.replace('/(auth)/login');
     } else if (user && inAuthGroup) {
-      router.replace('/(app)');
+      const currentAuthScreen = segmentList[1];
+      if (
+        currentAuthScreen !== 'forgot-password' &&
+        currentAuthScreen !== 'reset-password'
+      ) {
+        router.replace('/(app)');
+      }
     }
   }, [user, isHydrating, segments, router]);
 
   if (isHydrating) {
     return (
       <View style={styles.splash}>
-        <ActivityIndicator size="large" color={Colors.accentPurple} />
+        <ActivityIndicator size="large" color={Colors.primary} />
         <Text style={styles.splashText}>Loading StreakUp...</Text>
       </View>
     );
@@ -36,7 +43,7 @@ function RootNavigationGuard() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: Colors.bgDeep },
+        contentStyle: { backgroundColor: Colors.background },
         animation: 'fade',
       }}
     >
@@ -61,7 +68,7 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   splash: {
     flex: 1,
-    backgroundColor: Colors.bgDeep,
+    backgroundColor: Colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,

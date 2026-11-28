@@ -1,6 +1,10 @@
 import { NextFunction, Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { completeDailyHabit, getProgress } from '../services/progressService';
+import {
+  completeDailyHabit,
+  getCompletionHistory,
+  getProgress,
+} from '../services/progressService';
 import { ApiError } from '../utils/ApiError';
 
 function extractTimezone(req: AuthenticatedRequest): string | undefined {
@@ -42,6 +46,25 @@ export async function handleCompleteProgress(
       habitId
     );
     res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function handleGetHistory(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.userId) throw new ApiError(401, 'Unauthorized');
+    const month = typeof req.query.month === 'string' ? req.query.month : undefined;
+    const history = await getCompletionHistory(
+      req.userId,
+      month,
+      extractTimezone(req)
+    );
+    res.status(200).json({ history });
   } catch (err) {
     next(err);
   }

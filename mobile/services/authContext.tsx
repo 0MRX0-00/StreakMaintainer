@@ -6,8 +6,15 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { ApiRequestError, AuthUser, api } from './apiClient';
-import { clearAuthToken, getAuthToken, saveAuthToken } from './tokenStorage';
+import { ApiRequestError, AuthUser, ReminderPreferences, api } from './apiClient';
+import { cancelAllReminders } from './notificationService';
+import {
+  clearAuthToken,
+  clearReminderPrefsLocal,
+  getAuthToken,
+  saveAuthToken,
+  saveReminderPrefsLocal,
+} from './tokenStorage';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -20,6 +27,8 @@ interface AuthContextValue {
     password: string,
     confirmPassword: string
   ) => Promise<void>;
+  updateReminder: (prefs: ReminderPreferences) => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -43,6 +52,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (active) {
           setToken(storedToken);
           setUser(fetchedUser);
+          await saveReminderPrefsLocal({
+            reminderEnabled: fetchedUser.reminderEnabled,
+            reminderHour: fetchedUser.reminderHour,
+            reminderMinute: fetchedUser.reminderMinute,
+          });
         }
       } catch (err) {
         if (err instanceof ApiRequestError && err.status === 401) {
@@ -64,6 +78,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.login({ email, password });
     await saveAuthToken(res.token);
+    await saveReminderPrefsLocal({
+      reminderEnabled: res.user.reminderEnabled,
+      reminderHour: res.user.reminderHour,
+      reminderMinute: res.user.reminderMinute,
+    });
     setToken(res.token);
     setUser(res.user);
   }, []);
@@ -82,17 +101,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         confirmPassword,
       });
       await saveAuthToken(res.token);
+      await saveReminderPrefsLocal({
+        reminderEnabled: res.user.reminderEnabled,
+        reminderHour: res.user.reminderHour,
+        reminderMinute: res.user.reminderMinute,
+      });
       setToken(res.token);
       setUser(res.user);
     },
     []
   );
 
+  const updateReminder = useCallback(
+    async (prefs: ReminderPreferences) => {
+      if (!token) return;
+      const res = await api.updatePreferences(token, prefs);
+      await saveReminderPrefsLocal(res.preferences);
+      setUser((prev) => (prev ? { ...prev, ...res.preferences } : prev));
+    },
+    [token]
+  );
+
   const logout = useCallback(async () => {
-    await clearAuthToken();
+    await Promise.all([
+      clearAuthToken(),
+      clearReminderPrefsLocal(),
+      cancelAllReminders(),
+    ]);
     setToken(null);
     setUser(null);
   }, []);
+
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      if (!token) return;
+      await api.deleteAccount(token, password);
+      await logout();
+    },
+    [token, logout]
+  );
 
   const value = useMemo(
     () => ({
@@ -101,9 +148,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isHydrating,
       login,
       register,
+      updateReminder,
+      deleteAccount,
       logout,
     }),
-    [user, token, isHydrating, login, register, logout]
+    [
+      user,
+      token,
+      isHydrating,
+      login,
+      register,
+      updateReminder,
+      deleteAccount,
+      logout,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

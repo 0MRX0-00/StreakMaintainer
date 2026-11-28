@@ -6,7 +6,16 @@ export interface AuthUser {
   id: string;
   fullName: string;
   email: string;
+  reminderEnabled: boolean;
+  reminderHour: number;
+  reminderMinute: number;
   createdAt: string;
+}
+
+export interface ReminderPreferences {
+  reminderEnabled: boolean;
+  reminderHour: number;
+  reminderMinute: number;
 }
 
 export interface AuthResponse {
@@ -48,6 +57,15 @@ export interface CompleteProgressResponse {
   xpAwarded: number;
   leveledUp: boolean;
   previousLevel: number;
+}
+
+export interface CompletionHistoryDTO {
+  month: string;
+  todayKey: string;
+  currentStreak: number;
+  longestStreak: number;
+  habitCreatedDate: string | null;
+  completedDates: string[];
 }
 
 export class ApiRequestError extends Error {
@@ -149,6 +167,40 @@ export const api = {
     });
   },
 
+  updatePreferences(token: string, prefs: ReminderPreferences) {
+    return apiRequest<{ preferences: ReminderPreferences }>('/api/auth/preferences', {
+      method: 'PUT',
+      token,
+      body: prefs as unknown as Record<string, unknown>,
+    });
+  },
+
+  forgotPassword(email: string) {
+    return apiRequest<{ message: string }>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+    });
+  },
+
+  resetPassword(payload: {
+    token: string;
+    newPassword: string;
+    confirmPassword: string;
+  }) {
+    return apiRequest<{ message: string }>('/api/auth/reset-password', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  deleteAccount(token: string, password: string) {
+    return apiRequest<{ message: string }>('/api/auth/account', {
+      method: 'DELETE',
+      token,
+      body: { password },
+    });
+  },
+
   getHabit(token: string) {
     return apiRequest<{ habits: HabitDTO[]; habit: HabitDTO | null }>('/api/habit', {
       method: 'GET',
@@ -187,11 +239,22 @@ export const api = {
     });
   },
 
-  completeHabit(token: string, habitId: string) {
+  completeHabit(token: string, habitId?: string) {
     return apiRequest<CompleteProgressResponse>('/api/progress/complete', {
       method: 'POST',
       token,
-      body: { habitId, timezone: getDeviceTimezone() },
+      body: { ...(habitId ? { habitId } : {}), timezone: getDeviceTimezone() },
     });
+  },
+
+  getHistory(token: string, month: string) {
+    const tz = encodeURIComponent(getDeviceTimezone());
+    return apiRequest<{ history: CompletionHistoryDTO }>(
+      `/api/progress/history?month=${encodeURIComponent(month)}&timezone=${tz}`,
+      {
+        method: 'GET',
+        token,
+      }
+    );
   },
 };

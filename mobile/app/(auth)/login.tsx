@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -50,110 +49,107 @@ export default function LoginScreen() {
   }
 
   return (
-    <LinearGradient
-      colors={[Colors.bgDeep, Colors.bgMid, Colors.bgLight]}
-      style={styles.flex}
-    >
-      <SafeAreaView style={styles.flex}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.flex}
+    <SafeAreaView style={styles.screen}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.brandHeader}>
-              <View style={styles.logoBadge}>
-                <Ionicons name="flame" size={32} color={Colors.accentFlame} />
-              </View>
-              <Text style={styles.brandTitle}>StreakUp</Text>
-              <Text style={styles.brandSubtitle}>
-                One daily habit. Endless hero progression.
-              </Text>
+          <View style={styles.brandHeader}>
+            <View style={styles.logoBadge}>
+              <Ionicons name="flame" size={30} color={Colors.lightViolet} />
             </View>
+            <Text style={styles.brandTitle}>StreakUp</Text>
+            <Text style={styles.brandSubtitle}>
+              One daily habit. Endless hero progression.
+            </Text>
+          </View>
 
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Welcome Back, Hero</Text>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Welcome Back</Text>
 
-              <Text style={styles.label}>Email Address</Text>
+            <Text style={styles.label}>Email Address</Text>
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              placeholderTextColor={Colors.textSecondary}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <Text style={styles.label}>Password</Text>
+            <View style={styles.passwordWrap}>
               <TextInput
-                style={styles.input}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                placeholderTextColor={Colors.textMuted}
-                keyboardType="email-address"
+                style={styles.passwordInput}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Enter your password"
+                placeholderTextColor={Colors.textSecondary}
+                secureTextEntry={!showPassword}
                 autoCapitalize="none"
-                autoCorrect={false}
+                onSubmitEditing={handleLogin}
               />
-
-              <Text style={styles.label}>Password</Text>
-              <View style={styles.passwordWrap}>
-                <TextInput
-                  style={styles.passwordInput}
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Enter your password"
-                  placeholderTextColor={Colors.textMuted}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  onSubmitEditing={handleLogin}
-                />
-                <Pressable
-                  onPress={() => setShowPassword((prev) => !prev)}
-                  style={styles.eyeBtn}
-                >
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color={Colors.textSecondary}
-                  />
-                </Pressable>
-              </View>
-
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
               <Pressable
-                onPress={handleLogin}
-                disabled={isSubmitting}
-                style={({ pressed }) => [
-                  styles.submitWrap,
-                  pressed && { opacity: 0.9 },
-                  isSubmitting && { opacity: 0.65 },
-                ]}
+                onPress={() => setShowPassword((prev) => !prev)}
+                style={styles.eyeBtn}
               >
-                <LinearGradient
-                  colors={[Colors.accentPurple, Colors.accentMagenta]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.submitBtn}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.submitText}>Login</Text>
-                  )}
-                </LinearGradient>
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color={Colors.textSecondary}
+                />
               </Pressable>
-
-              <View style={styles.footerRow}>
-                <Text style={styles.footerText}>New to StreakUp? </Text>
-                <Link href="/(auth)/register" asChild>
-                  <Pressable>
-                    <Text style={styles.footerLink}>Create an account</Text>
-                  </Pressable>
-                </Link>
-              </View>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </LinearGradient>
+
+            <View style={styles.forgotRow}>
+              <Link href="/(auth)/forgot-password" asChild>
+                <Pressable>
+                  <Text style={styles.forgotLink}>Forgot password?</Text>
+                </Pressable>
+              </Link>
+            </View>
+
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+            <Pressable
+              onPress={handleLogin}
+              disabled={isSubmitting}
+              style={({ pressed }) => [
+                styles.submitBtn,
+                pressed && { opacity: 0.9 },
+                isSubmitting && { opacity: 0.65 },
+              ]}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator color={Colors.textPrimary} />
+              ) : (
+                <Text style={styles.submitText}>Login</Text>
+              )}
+            </Pressable>
+
+            <View style={styles.footerRow}>
+              <Text style={styles.footerText}>New to StreakUp? </Text>
+              <Link href="/(auth)/register" asChild>
+                <Pressable>
+                  <Text style={styles.footerLink}>Create an account</Text>
+                </Pressable>
+              </Link>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
@@ -165,19 +161,19 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   logoBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: Colors.accentFlameSoft,
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: Colors.cardBackground,
     borderWidth: 1,
-    borderColor: 'rgba(255, 122, 47, 0.35)',
+    borderColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
   brandTitle: {
     color: Colors.textPrimary,
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -187,7 +183,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   card: {
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.cardBackground,
     borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -197,7 +193,7 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontSize: 20,
     fontWeight: '700',
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   label: {
     color: Colors.textSecondary,
@@ -207,7 +203,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   input: {
-    backgroundColor: Colors.bgDeep,
+    backgroundColor: Colors.secondaryBackground,
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radii.md,
@@ -219,7 +215,7 @@ const styles = StyleSheet.create({
   passwordWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.bgDeep,
+    backgroundColor: Colors.secondaryBackground,
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radii.md,
@@ -235,22 +231,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  forgotRow: {
+    alignItems: 'flex-end',
+    marginTop: 10,
+  },
+  forgotLink: {
+    color: Colors.lightViolet,
+    fontSize: 13,
+    fontWeight: '600',
+  },
   errorText: {
-    color: Colors.danger,
+    color: Colors.error,
     fontSize: 13,
     marginTop: 12,
   },
-  submitWrap: {
+  submitBtn: {
     marginTop: Spacing.lg,
     borderRadius: Radii.md,
-    overflow: 'hidden',
-  },
-  submitBtn: {
+    backgroundColor: Colors.primary,
     paddingVertical: 15,
     alignItems: 'center',
   },
   submitText: {
-    color: '#FFFFFF',
+    color: Colors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -264,7 +267,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   footerLink: {
-    color: Colors.accentOrchid,
+    color: Colors.lightViolet,
     fontSize: 14,
     fontWeight: '700',
   },

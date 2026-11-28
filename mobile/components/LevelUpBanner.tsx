@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CharacterStage } from '../services/apiClient';
@@ -20,23 +19,23 @@ export function LevelUpBanner({
   evolved,
   onDismiss,
 }: LevelUpBannerProps) {
-  const scale = useRef(new Animated.Value(0.75)).current;
+  const scale = useRef(new Animated.Value(0.85)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!visible) return;
-    scale.setValue(0.75);
+    scale.setValue(0.85);
     opacity.setValue(0);
     Animated.parallel([
       Animated.spring(scale, {
         toValue: 1,
-        friction: 5,
+        friction: 6,
         tension: 110,
         useNativeDriver: true,
       }),
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 220,
+        duration: 200,
         useNativeDriver: true,
       }),
     ]).start();
@@ -47,33 +46,28 @@ export function LevelUpBanner({
       <View style={styles.backdrop}>
         <Animated.View
           style={[
-            styles.cardWrap,
+            styles.card,
             {
               opacity,
               transform: [{ scale }],
             },
           ]}
         >
-          <LinearGradient
-            colors={['#2E1065', '#170C30']}
-            style={styles.card}
-          >
-            <View style={styles.iconCircle}>
-              <Ionicons name="sparkles" size={34} color={Colors.accentGold} />
-            </View>
+          <View style={styles.iconCircle}>
+            <Ionicons name="sparkles" size={32} color={Colors.lightViolet} />
+          </View>
 
-            <Text style={styles.kicker}>LEVEL UP!</Text>
-            <Text style={styles.levelHeadline}>Level {newLevel} Reached</Text>
-            <Text style={styles.bodyText}>
-              {evolved
-                ? `Your hero evolved into ${stage}! Keep the daily streak alive.`
-                : `Your ${stage} grows stronger with every completed day.`}
-            </Text>
+          <Text style={styles.kicker}>LEVEL UP</Text>
+          <Text style={styles.levelHeadline}>Level {newLevel} Reached</Text>
+          <Text style={styles.bodyText}>
+            {evolved
+              ? `Your hero evolved into ${stage}! Keep your daily streak alive.`
+              : `Your ${stage} grows stronger with every completed day.`}
+          </Text>
 
-            <Pressable style={styles.button} onPress={onDismiss}>
-              <Text style={styles.buttonText}>Continue Quest</Text>
-            </Pressable>
-          </LinearGradient>
+          <Pressable style={styles.button} onPress={onDismiss}>
+            <Text style={styles.buttonText}>Continue</Text>
+          </Pressable>
         </Animated.View>
       </View>
     </Modal>
@@ -83,40 +77,39 @@ export function LevelUpBanner({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(5, 7, 15, 0.82)',
+    backgroundColor: 'rgba(16, 11, 31, 0.85)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.lg,
   },
-  cardWrap: {
+  card: {
     width: '100%',
     maxWidth: 340,
-  },
-  card: {
+    backgroundColor: Colors.cardBackground,
     borderRadius: Radii.lg,
     borderWidth: 1.5,
-    borderColor: Colors.accentGold,
+    borderColor: Colors.primary,
     padding: Spacing.xl,
     alignItems: 'center',
   },
   iconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: 'rgba(251, 191, 36, 0.16)',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
   },
   kicker: {
-    color: Colors.accentGold,
-    fontSize: 13,
+    color: Colors.lightViolet,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 2,
   },
   levelHeadline: {
     color: Colors.textPrimary,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     marginTop: 6,
   },
@@ -129,14 +122,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   button: {
-    backgroundColor: Colors.accentGold,
-    paddingHorizontal: 26,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 28,
     paddingVertical: 12,
     borderRadius: Radii.md,
   },
   buttonText: {
-    color: '#090B14',
+    color: Colors.textPrimary,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
   },
 });

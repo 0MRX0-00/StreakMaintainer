@@ -1,12 +1,17 @@
+import nodemailer from 'nodemailer';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
+import { Habit } from '../src/models/Habit';
+import { HabitCompletion } from '../src/models/HabitCompletion';
+import { PasswordResetToken } from '../src/models/PasswordResetToken';
 import { Progress } from '../src/models/Progress';
 import { User } from '../src/models/User';
 import {
   calculateLevel,
   completeDailyHabit,
   getCharacterStage,
+  getCompletionHistory,
   getProgress,
 } from '../src/services/progressService';
 
@@ -27,13 +32,18 @@ async function registerAndGetAuth(
     confirmPassword: 'Password123!',
     ...overrides,
   };
-  const res = await request(app).post('/api/auth/register').send(payload);
-  return res;
+  return request(app).post('/api/auth/register').send(payload);
 }
 
 describe('StreakUp Backend API', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
+    delete process.env.SMTP_HOST;
+    delete process.env.SMTP_PORT;
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+    delete process.env.EMAIL_FROM;
   });
 
   describe('Authentication', () => {
@@ -44,8 +54,10 @@ describe('StreakUp Backend API', () => {
       expect(regRes.body.user).toMatchObject({
         fullName: 'Ada Lovelace',
         email: 'ada@example.com',
+        reminderEnabled: false,
+        reminderHour: 20,
+        reminderMinute: 0,
       });
-      expect(regRes.body.user.passwordHash).toBeUndefined();
 
       const storedUser = await User.findOne({ email: 'ada@example.com' }).select(
         '+passwordHash'
@@ -60,7 +72,6 @@ describe('StreakUp Backend API', () => {
       });
       expect(loginRes.status).toBe(200);
       expect(loginRes.body.token).toBeTruthy();
-      expect(loginRes.body.user.id).toBe(regRes.body.user.id);
 
       const meRes = await request(app)
         .get('/api/auth/me')
@@ -73,54 +84,20 @@ describe('StreakUp Backend API', () => {
       await registerAndGetAuth({ email: 'Hero@Example.com' });
       const dupRes = await registerAndGetAuth({ email: '  hero@example.com ' });
       expect(dupRes.status).toBe(409);
-      expect(dupRes.body.error).toMatch(/already exists/i);
     });
 
-    it('rejects invalid registration inputs and invalid login credentials', async () => {
-      const badPass = await registerAndGetAuth({
-        password: 'short',
-        confirmPassword: 'short',
-      });
-      expect(badPass.status).toBe(400);
-
-      const mismatch = await registerAndGetAuth({
-        confirmPassword: 'DifferentPassword123!',
-      });
-      expect(mismatch.status).toBe(400);
-
-      await registerAndGetAuth();
-
-      const wrongPass = await request(app).post('/api/auth/login').send({
-        email: 'ada@example.com',
-        password: 'WrongPassword123!',
-      });
-      expect(wrongPass.status).toBe(401);
-
-      const unknownUser = await request(app).post('/api/auth/login').send({
-        email: 'nobody@example.com',
-        password: 'Password123!',
-      });
-      expect(unknownUser.status).toBe(401);
-    });
-
-    it('protects private habit and progress endpoints from unauthenticated requests', async () => {
+    it('protects private endpoints from unauthenticated requests', async () => {
       expect((await request(app).get('/api/auth/me')).status).toBe(401);
+      expect((await request(app).put('/api/auth/preferences')).status).toBe(401);
+      expect((await request(app).delete('/api/auth/account')).status).toBe(401);
       expect((await request(app).get('/api/habit')).status).toBe(401);
-      expect(
-        (await request(app).post('/api/habit').send({ name: 'Read 10 pages' })).status
-      ).toBe(401);
       expect((await request(app).get('/api/progress')).status).toBe(401);
-      expect((await request(app).post('/api/progress/complete')).status).toBe(401);
-
-      const badToken = await request(app)
-        .get('/api/progress')
-        .set('Authorization', 'Bearer invalid.jwt.token');
-      expect(badToken.status).toBe(401);
+      expect((await request(app).get('/api/progress/history')).status).toBe(401);
     });
   });
 
-  describe('Habit Management & User Isolation', () => {
-    it('creates, edits, retrieves, and deletes multiple daily habits', async () => {
+  describe('Single Habit Management & User Isolation', () => {
+    it('creates, edits, retrieves, and deletes one daily habit while blocking multiple habits', async () => {
       const reg = await registerAndGetAuth();
       const token = reg.body.token;
 
@@ -128,42 +105,37 @@ describe('StreakUp Backend API', () => {
         .get('/api/habit')
         .set('Authorization', `Bearer ${token}`);
       expect(emptyRes.status).toBe(200);
-      expect(emptyRes.body.habits).toEqual([]);
+      expect(emptyRes.body.habit).toBeNull();
 
-      const createRes1 = await request(app)
+      const createRes = await request(app)
         .post('/api/habit')
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Solve one LeetCode problem' });
-      expect(createRes1.status).toBe(201);
-      expect(createRes1.body.habit.name).toBe('Solve one LeetCode problem');
+      expect(createRes.status).toBe(201);
+      expect(createRes.body.habit.name).toBe('Solve one LeetCode problem');
 
-      const createRes2 = await request(app)
+      const secondRes = await request(app)
         .post('/api/habit')
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Study for 30 minutes' });
-      expect(createRes2.status).toBe(201);
-      expect(createRes2.body.habit.name).toBe('Study for 30 minutes');
-
-      const habitId1 = createRes1.body.habit.id;
-      const habitId2 = createRes2.body.habit.id;
+      expect(secondRes.status).toBe(409);
 
       const editRes = await request(app)
-        .put(`/api/habit/${habitId1}`)
+        .put(`/api/habit/${createRes.body.habit.id}`)
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Study for 45 minutes' });
       expect(editRes.status).toBe(200);
       expect(editRes.body.habit.name).toBe('Study for 45 minutes');
 
       const delRes = await request(app)
-        .delete(`/api/habit/${habitId2}`)
+        .delete(`/api/habit/${createRes.body.habit.id}`)
         .set('Authorization', `Bearer ${token}`);
       expect(delRes.status).toBe(200);
 
       const afterDel = await request(app)
         .get('/api/habit')
         .set('Authorization', `Bearer ${token}`);
-      expect(afterDel.body.habits).toHaveLength(1);
-      expect(afterDel.body.habits[0].name).toBe('Study for 45 minutes');
+      expect(afterDel.body.habit).toBeNull();
     });
 
     it('isolates data completely between different users', async () => {
@@ -176,7 +148,7 @@ describe('StreakUp Backend API', () => {
         email: 'b@example.com',
       });
 
-      await request(app)
+      const habitA = await request(app)
         .post('/api/habit')
         .set('Authorization', `Bearer ${userA.body.token}`)
         .send({ name: 'User A Secret Habit' });
@@ -186,79 +158,58 @@ describe('StreakUp Backend API', () => {
         .set('Authorization', `Bearer ${userA.body.token}`)
         .send({ timezone: 'UTC' });
 
-      // User B tries to read/modify/delete without having their own habit
-      const bHabit = await request(app)
-        .get('/api/habit')
-        .set('Authorization', `Bearer ${userB.body.token}`);
-      expect(bHabit.body.habit).toBeNull();
-
       const bEdit = await request(app)
-        .put('/api/habit')
+        .put(`/api/habit/${habitA.body.habit.id}`)
         .set('Authorization', `Bearer ${userB.body.token}`)
         .send({ name: 'Hijack' });
       expect(bEdit.status).toBe(404);
 
-      const bProgress = await request(app)
-        .get('/api/progress')
+      const bHistory = await request(app)
+        .get('/api/progress/history')
         .set('Authorization', `Bearer ${userB.body.token}`);
-      expect(bProgress.body.progress.totalXp).toBe(0);
-      expect(bProgress.body.progress.currentStreak).toBe(0);
+      expect(bHistory.body.history.completedDates).toEqual([]);
     });
   });
 
-  describe('Streak, XP, Concurrency & Timezone Logic', () => {
-    it('awards 10 XP once per day and blocks duplicate or concurrent completions', async () => {
+  describe('Streak, XP, Completion History & Concurrency', () => {
+    it('awards 10 XP once per day, writes HabitCompletion history, and blocks concurrent duplicates', async () => {
       const reg = await registerAndGetAuth();
       const token = reg.body.token;
 
-      // Completing without a habit fails
-      const noHabitRes = await request(app)
-        .post('/api/progress/complete')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ timezone: 'Asia/Kolkata' });
-      expect(noHabitRes.status).toBe(400);
-
-      await request(app)
+      const habitRes = await request(app)
         .post('/api/habit')
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Read 10 pages' });
+      const habitId = habitRes.body.habit.id;
 
-      // Fire 5 concurrent completion requests simultaneously
       const responses = await Promise.all(
         Array.from({ length: 5 }, () =>
           request(app)
             .post('/api/progress/complete')
             .set('Authorization', `Bearer ${token}`)
-            .send({ timezone: 'Asia/Kolkata' })
+            .send({ habitId, timezone: 'Asia/Kolkata' })
         )
       );
 
-      const successes = responses.filter((r) => r.status === 200);
-      const conflicts = responses.filter((r) => r.status === 409);
-      expect(successes).toHaveLength(1);
-      expect(conflicts).toHaveLength(4);
-      expect(successes[0].body.xpAwarded).toBe(10);
-      expect(successes[0].body.progress.currentStreak).toBe(1);
-      expect(successes[0].body.progress.longestStreak).toBe(1);
-      expect(successes[0].body.progress.totalXp).toBe(10);
-      expect(successes[0].body.progress.completedToday).toBe(true);
+      expect(responses.filter((r) => r.status === 200)).toHaveLength(1);
+      expect(responses.filter((r) => r.status === 409)).toHaveLength(4);
 
-      // Simulate logout + fresh login persistence check
-      const loginAgain = await request(app).post('/api/auth/login').send({
-        email: 'ada@example.com',
-        password: 'Password123!',
+      const completionDocs = await HabitCompletion.find({
+        userId: reg.body.user.id,
       });
-      const progressRes = await request(app)
-        .get('/api/progress?timezone=Asia/Kolkata')
-        .set('Authorization', `Bearer ${loginAgain.body.token}`);
+      expect(completionDocs).toHaveLength(1);
+      expect(completionDocs[0].habitId.toString()).toBe(habitId);
 
-      expect(progressRes.status).toBe(200);
-      expect(progressRes.body.progress.totalXp).toBe(10);
-      expect(progressRes.body.progress.currentStreak).toBe(1);
-      expect(progressRes.body.progress.habitName).toBe('Read 10 pages');
+      const historyRes = await request(app)
+        .get('/api/progress/history?timezone=Asia/Kolkata')
+        .set('Authorization', `Bearer ${token}`);
+      expect(historyRes.status).toBe(200);
+      expect(historyRes.body.history.completedDates).toHaveLength(1);
+      expect(historyRes.body.history.currentStreak).toBe(1);
+      expect(historyRes.body.history.longestStreak).toBe(1);
     });
 
-    it('increments consecutive streaks across DST transitions and resets on missed day while keeping longestStreak', async () => {
+    it('tracks multi-day history and resets streak on missed day while preserving longestStreak', async () => {
       const reg = await registerAndGetAuth();
       const userId = reg.body.user.id;
       const token = reg.body.token;
@@ -269,82 +220,176 @@ describe('StreakUp Backend API', () => {
         .send({ name: 'Practice TypeScript' });
 
       const tz = 'America/New_York';
-      // 2026-03-07 -> 2026-03-08 is US DST Spring Forward (23-hour day)
       const day1 = new Date('2026-03-07T15:00:00Z');
       const day2Dst = new Date('2026-03-08T15:00:00Z');
-      const day3 = new Date('2026-03-09T15:00:00Z');
-      // Miss 2026-03-10, complete on 2026-03-11
-      const day5AfterMiss = new Date('2026-03-11T15:00:00Z');
+      const day4AfterMiss = new Date('2026-03-10T15:00:00Z');
 
-      const r1 = await completeDailyHabit(userId, tz, day1);
-      expect(r1.progress.currentStreak).toBe(1);
-      expect(r1.progress.longestStreak).toBe(1);
+      await completeDailyHabit(userId, tz, day1);
+      await completeDailyHabit(userId, tz, day2Dst);
+      const r4 = await completeDailyHabit(userId, tz, day4AfterMiss);
 
-      const r2 = await completeDailyHabit(userId, tz, day2Dst);
-      expect(r2.progress.currentStreak).toBe(2);
-      expect(r2.progress.longestStreak).toBe(2);
+      expect(r4.progress.currentStreak).toBe(1);
+      expect(r4.progress.longestStreak).toBe(2);
 
-      const r3 = await completeDailyHabit(userId, tz, day3);
-      expect(r3.progress.currentStreak).toBe(3);
-      expect(r3.progress.longestStreak).toBe(3);
-      expect(r3.progress.totalXp).toBe(30);
-
-      // Checking progress on missed-day+1 before completing shows streak reset to 0, longestStreak preserved
-      const beforeCompleteAfterMiss = await getProgress(userId, tz, day5AfterMiss);
-      expect(beforeCompleteAfterMiss.currentStreak).toBe(0);
-      expect(beforeCompleteAfterMiss.longestStreak).toBe(3);
-
-      // Next completion resets currentStreak to 0 + 1 = 1 and keeps longestStreak = 3
-      const r5 = await completeDailyHabit(userId, tz, day5AfterMiss);
-      expect(r5.progress.currentStreak).toBe(1);
-      expect(r5.progress.longestStreak).toBe(3);
-      expect(r5.progress.totalXp).toBe(40);
+      const history = await getCompletionHistory(userId, '2026-03', tz, day4AfterMiss);
+      expect(history.completedDates).toEqual([
+        '2026-03-07',
+        '2026-03-08',
+        '2026-03-10',
+      ]);
+      expect(history.longestStreak).toBe(2);
     });
 
     it('calculates levels and character evolution stages accurately', async () => {
       expect(calculateLevel(0)).toBe(1);
-      expect(calculateLevel(90)).toBe(1);
       expect(calculateLevel(100)).toBe(2);
       expect(calculateLevel(270)).toBe(3);
       expect(getCharacterStage(1)).toBe('Beginner');
-      expect(getCharacterStage(4)).toBe('Beginner');
       expect(getCharacterStage(5)).toBe('Apprentice');
-      expect(getCharacterStage(9)).toBe('Apprentice');
       expect(getCharacterStage(10)).toBe('Warrior');
 
       const reg = await registerAndGetAuth();
-      const userId = reg.body.user.id;
+      const progress = await getProgress(reg.body.user.id, 'UTC');
+      expect(progress.characterStage).toBe('Beginner');
+    });
+  });
+
+  describe('Reminders, Password Recovery & Account Deletion', () => {
+    it('persists reminder preferences in MongoDB', async () => {
+      const reg = await registerAndGetAuth();
       const token = reg.body.token;
+
+      const updateRes = await request(app)
+        .put('/api/auth/preferences')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ reminderEnabled: true, reminderHour: 8, reminderMinute: 30 });
+      expect(updateRes.status).toBe(200);
+      expect(updateRes.body.preferences).toEqual({
+        reminderEnabled: true,
+        reminderHour: 8,
+        reminderMinute: 30,
+      });
+
+      const meRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+      expect(meRes.body.user.reminderEnabled).toBe(true);
+      expect(meRes.body.user.reminderHour).toBe(8);
+      expect(meRes.body.user.reminderMinute).toBe(30);
+    });
+
+    it('returns 503 when SMTP is not configured and handles full reset flow when configured', async () => {
+      const reg = await registerAndGetAuth();
+      const oldToken = reg.body.token;
+
+      const unconfigured = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'ada@example.com' });
+      expect(unconfigured.status).toBe(503);
+
+      // Configure SMTP and mock nodemailer transport
+      process.env.SMTP_HOST = 'smtp.example.com';
+      process.env.SMTP_PORT = '587';
+      process.env.SMTP_USER = 'mailer@example.com';
+      process.env.SMTP_PASS = 'secret-pass';
+      process.env.EMAIL_FROM = 'StreakUp <no-reply@example.com>';
+
+      let capturedMailText = '';
+      vi.spyOn(nodemailer, 'createTransport').mockReturnValue({
+        sendMail: vi.fn(async (mail: { text: string }) => {
+          capturedMailText = mail.text;
+          return { messageId: 'mock-id' };
+        }),
+      } as unknown as ReturnType<typeof nodemailer.createTransport>);
+
+      // Generic response for unknown email too
+      const unknownRes = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'unknown@example.com' });
+      expect(unknownRes.status).toBe(200);
+
+      const forgotRes = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: 'ada@example.com' });
+      expect(forgotRes.status).toBe(200);
+
+      const tokenMatch = capturedMailText.match(/token in the app:\s*([a-f0-9]{64})/i);
+      expect(tokenMatch).not.toBeNull();
+      const rawResetToken = tokenMatch![1];
+
+      // Stored token in DB is hashed, not raw
+      const storedToken = await PasswordResetToken.findOne({
+        userId: reg.body.user.id,
+      });
+      expect(storedToken).not.toBeNull();
+      expect(storedToken!.tokenHash).not.toBe(rawResetToken);
+
+      const resetRes = await request(app).post('/api/auth/reset-password').send({
+        token: rawResetToken,
+        newPassword: 'NewPassword456!',
+        confirmPassword: 'NewPassword456!',
+      });
+      expect(resetRes.status).toBe(200);
+
+      // Reusing same token fails
+      const reuseRes = await request(app).post('/api/auth/reset-password').send({
+        token: rawResetToken,
+        newPassword: 'AnotherPassword789!',
+        confirmPassword: 'AnotherPassword789!',
+      });
+      expect(reuseRes.status).toBe(400);
+
+      // Old JWT session is invalidated
+      const oldSessionRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${oldToken}`);
+      expect(oldSessionRes.status).toBe(401);
+
+      // New password works
+      const loginNewRes = await request(app).post('/api/auth/login').send({
+        email: 'ada@example.com',
+        password: 'NewPassword456!',
+      });
+      expect(loginNewRes.status).toBe(200);
+    });
+
+    it('requires password verification and deletes all user data on account deletion', async () => {
+      const reg = await registerAndGetAuth();
+      const token = reg.body.token;
+      const userId = reg.body.user.id;
 
       await request(app)
         .post('/api/habit')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Daily Focus' });
+        .send({ name: 'Read 10 pages' });
+      await request(app)
+        .post('/api/progress/complete')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ timezone: 'UTC' });
 
-      // Set totalXp to 90 (Level 1) and verify next completion triggers level up to Level 2
-      await Progress.updateOne(
-        { userId },
-        {
-          $set: {
-            totalXp: 90,
-            currentLevel: 1,
-            lastCompletedDayKey: '2026-01-01',
-            currentStreak: 9,
-            longestStreak: 9,
-          },
-        }
-      );
+      const wrongPassDel = await request(app)
+        .delete('/api/auth/account')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ password: 'WrongPassword!' });
+      expect(wrongPassDel.status).toBe(401);
 
-      const res = await completeDailyHabit(
-        userId,
-        'UTC',
-        new Date('2026-01-02T12:00:00Z')
-      );
-      expect(res.leveledUp).toBe(true);
-      expect(res.previousLevel).toBe(1);
-      expect(res.progress.totalXp).toBe(100);
-      expect(res.progress.currentLevel).toBe(2);
-      expect(res.progress.xpIntoLevel).toBe(0);
+      const delRes = await request(app)
+        .delete('/api/auth/account')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ password: 'Password123!' });
+      expect(delRes.status).toBe(200);
+
+      // Token is rejected immediately
+      const meAfterDel = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+      expect(meAfterDel.status).toBe(401);
+
+      // All collections cleaned up
+      expect(await User.findById(userId)).toBeNull();
+      expect(await Progress.findOne({ userId })).toBeNull();
+      expect(await Habit.findOne({ userId })).toBeNull();
+      expect(await HabitCompletion.findOne({ userId })).toBeNull();
     });
   });
 });

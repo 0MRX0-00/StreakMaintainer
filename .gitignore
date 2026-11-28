@@ -12,6 +12,7 @@ build/
 .expo/
 web-build/
 *.apk
+graphify-out/
 
 # Logs & OS
 npm-debug.log*

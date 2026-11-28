@@ -1,6 +1,9 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+import { Habit } from '../src/models/Habit';
+import { HabitCompletion } from '../src/models/HabitCompletion';
+import { PasswordResetToken } from '../src/models/PasswordResetToken';
 import { Progress } from '../src/models/Progress';
 import { User } from '../src/models/User';
 
@@ -16,8 +19,13 @@ beforeAll(async () => {
   process.env.MONGODB_URI = uri;
 
   await mongoose.connect(uri);
-  await User.ensureIndexes();
-  await Progress.ensureIndexes();
+  await Promise.all([
+    User.ensureIndexes(),
+    Progress.ensureIndexes(),
+    Habit.ensureIndexes(),
+    HabitCompletion.ensureIndexes(),
+    PasswordResetToken.ensureIndexes(),
+  ]);
 });
 
 afterEach(async () => {

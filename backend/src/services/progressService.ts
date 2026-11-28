@@ -1,5 +1,7 @@
+import { DateTime } from 'luxon';
 import mongoose from 'mongoose';
 import { Habit } from '../models/Habit';
+import { HabitCompletion } from '../models/HabitCompletion';
 import { IProgress, Progress } from '../models/Progress';
 import { ApiError } from '../utils/ApiError';
 import { getDayContext, resolveTimezone } from './dateService';
@@ -34,6 +36,15 @@ export interface CompleteProgressResult {
   xpAwarded: number;
   leveledUp: boolean;
   previousLevel: number;
+}
+
+export interface CompletionHistoryDTO {
+  month: string;
+  todayKey: string;
+  currentStreak: number;
+  longestStreak: number;
+  habitCreatedDate: string | null;
+  completedDates: string[];
 }
 
 export function calculateLevel(totalXp: number): number {
@@ -136,7 +147,7 @@ export async function completeDailyHabit(
     },
   };
 
-  // Atomic conditional update per habit prevents duplicate XP/streak awards on concurrent requests
+  // Atomic conditional update prevents duplicate XP/streak awards on concurrent requests
   const updatedHabit = await Habit.findOneAndUpdate(
     {
       _id: targetHabitId,
@@ -169,9 +180,29 @@ export async function completeDailyHabit(
       throw new ApiError(404, 'Daily habit not found.');
     }
     if (existingHabit.lastCompletedDayKey === todayKey) {
-      throw new ApiError(409, 'This habit is already completed today.');
+      throw new ApiError(409, 'Daily habit already completed today.');
     }
     throw new ApiError(500, 'Could not complete daily habit.');
+  }
+
+  // Record immutable completion history (unique index prevents duplicates)
+  try {
+    await HabitCompletion.create({
+      userId: objectUserId,
+      habitId: targetHabitId,
+      completionDate: todayKey,
+      completedAt: utcDate,
+    });
+  } catch (err: unknown) {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      (err as { code?: number }).code === 11000
+    ) {
+      throw new ApiError(409, 'Daily habit already completed today.');
+    }
+    throw err;
   }
 
   const nextGlobalStreakExpr = {
@@ -231,5 +262,59 @@ export async function completeDailyHabit(
     xpAwarded: XP_PER_COMPLETION,
     leveledUp: dto.currentLevel > previousLevel,
     previousLevel,
+  };
+}
+
+export async function getCompletionHistory(
+  userId: string,
+  monthParam?: string,
+  timezone?: string,
+  now?: Date
+): Promise<CompletionHistoryDTO> {
+  const tz = resolveTimezone(timezone);
+  const { todayKey, yesterdayKey } = getDayContext(tz, now);
+  const objectUserId = new mongoose.Types.ObjectId(userId);
+
+  const month =
+    monthParam && monthParam.trim()
+      ? monthParam.trim()
+      : todayKey.slice(0, 7);
+
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    throw new ApiError(400, 'Month must be formatted as YYYY-MM');
+  }
+
+  const [progress, habit, completions] = await Promise.all([
+    Progress.findOne({ userId: objectUserId }).lean(),
+    Habit.findOne({ userId: objectUserId }).sort({ createdAt: 1 }).lean(),
+    HabitCompletion.find({
+      userId: objectUserId,
+      completionDate: { $regex: `^${month}-` },
+    })
+      .sort({ completionDate: 1 })
+      .lean(),
+  ]);
+
+  const isStreakActive =
+    progress?.lastCompletedDayKey === todayKey ||
+    progress?.lastCompletedDayKey === yesterdayKey;
+
+  const habitCreatedDate = habit?.createdAt
+    ? DateTime.fromJSDate(habit.createdAt, { zone: 'utc' })
+        .setZone(tz)
+        .toISODate()
+    : null;
+
+  const uniqueDates = Array.from(
+    new Set(completions.map((c) => c.completionDate))
+  ).sort();
+
+  return {
+    month,
+    todayKey,
+    currentStreak: isStreakActive ? (progress?.currentStreak ?? 0) : 0,
+    longestStreak: progress?.longestStreak ?? 0,
+    habitCreatedDate,
+    completedDates: uniqueDates,
   };
 }

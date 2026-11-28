@@ -50,9 +50,6 @@ export function toHabitDTO(
   };
 }
 
-/**
- * Migrates any legacy single habit stored on Progress.habitName into the Habit collection.
- */
 async function migrateLegacyHabitIfNeeded(
   objectUserId: mongoose.Types.ObjectId
 ): Promise<void> {
@@ -105,6 +102,14 @@ export async function createHabit(
   const tz = resolveTimezone(timezone);
   const { todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
+
+  const existing = await Habit.findOne({ userId: objectUserId });
+  if (existing) {
+    throw new ApiError(
+      409,
+      'You already have a daily habit. Edit or delete it first.'
+    );
+  }
 
   const habit = await Habit.create({
     userId: objectUserId,
@@ -177,4 +182,9 @@ export async function deleteHabit(
   if (!deleted) {
     throw new ApiError(404, 'Daily habit not found.');
   }
+
+  await Progress.updateOne(
+    { userId: objectUserId },
+    { $set: { currentStreak: 0 } }
+  );
 }
