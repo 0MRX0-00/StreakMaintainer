@@ -31,12 +31,7 @@ function RootNavigationGuard() {
   }, [user, isHydrating, segments, router]);
 
   if (isHydrating) {
-    return (
-      <View style={styles.splash}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.splashText}>Loading StreakUp...</Text>
-      </View>
-    );
+    return <View style={styles.splash} />;
   }
 
   return (
