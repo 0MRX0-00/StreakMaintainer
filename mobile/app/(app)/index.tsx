@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -40,7 +41,7 @@ function getStageForLevel(level: number): CharacterStage {
 }
 
 export default function DashboardScreen() {
-  const { user, token, logout } = useAuth();
+  const { user, token, selectedAvatar, logout } = useAuth();
   const router = useRouter();
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -238,7 +239,15 @@ export default function DashboardScreen() {
         <View style={styles.profileBar}>
           <View style={styles.profileLeft}>
             <View style={styles.avatarCircle}>
-              <Text style={styles.avatarInitials}>{getInitials(user?.fullName)}</Text>
+              <Image
+                source={
+                  selectedAvatar === 'female'
+                    ? require('../../assets/avatars/female_3d.jpg')
+                    : require('../../assets/avatars/male_3d.jpg')
+                }
+                style={styles.avatarCircleImg}
+                resizeMode="cover"
+              />
             </View>
             <View>
               <Text style={styles.profileName} numberOfLines={1}>
@@ -401,10 +410,15 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
     backgroundColor: Colors.deepViolet,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarCircleImg: {
+    width: '100%',
+    height: '100%',
   },
   avatarInitials: {
     color: Colors.textPrimary,

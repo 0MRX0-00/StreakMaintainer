@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -25,7 +26,8 @@ function formatTime(hour: number, minute: number): string {
 }
 
 export default function SettingsScreen() {
-  const { user, token, updateReminder, deleteAccount, logout } = useAuth();
+  const { user, token, selectedAvatar, setAvatar, updateReminder, deleteAccount, logout } =
+    useAuth();
   const router = useRouter();
 
   const [enabled, setEnabled] = useState(user?.reminderEnabled ?? false);
@@ -133,6 +135,75 @@ export default function SettingsScreen() {
           <Text style={styles.sectionLabel}>ACCOUNT</Text>
           <Text style={styles.profileName}>{user?.fullName ?? 'Adventurer'}</Text>
           <Text style={styles.profileEmail}>{user?.email ?? ''}</Text>
+        </View>
+
+        {/* 3D Hero Character Selector */}
+        <View style={styles.card}>
+          <Text style={styles.sectionLabel}>3D HERO CHARACTER</Text>
+          <Text style={styles.helperText}>
+            Select your active 3D avatar displayed on your dashboard
+          </Text>
+          <View style={styles.avatarRow}>
+            <Pressable
+              onPress={() => void setAvatar('male')}
+              style={[
+                styles.avatarCard,
+                selectedAvatar === 'male' && styles.avatarCardActive,
+              ]}
+            >
+              <View style={styles.avatarThumbWrap}>
+                <Image
+                  source={require('../../assets/avatars/male_3d.jpg')}
+                  style={styles.avatarThumb}
+                  resizeMode="cover"
+                />
+                {selectedAvatar === 'male' && (
+                  <View style={styles.checkBadge}>
+                    <Ionicons name="checkmark-sharp" size={12} color="#FFF" />
+                  </View>
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.avatarTitle,
+                  selectedAvatar === 'male' && styles.avatarTitleActive,
+                ]}
+              >
+                Martial Artist
+              </Text>
+              <Text style={styles.avatarClass}>Striker</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void setAvatar('female')}
+              style={[
+                styles.avatarCard,
+                selectedAvatar === 'female' && styles.avatarCardActive,
+              ]}
+            >
+              <View style={styles.avatarThumbWrap}>
+                <Image
+                  source={require('../../assets/avatars/female_3d.jpg')}
+                  style={styles.avatarThumb}
+                  resizeMode="cover"
+                />
+                {selectedAvatar === 'female' && (
+                  <View style={styles.checkBadge}>
+                    <Ionicons name="checkmark-sharp" size={12} color="#FFF" />
+                  </View>
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.avatarTitle,
+                  selectedAvatar === 'female' && styles.avatarTitleActive,
+                ]}
+              >
+                Urban Mystic
+              </Text>
+              <Text style={styles.avatarClass}>Ronin</Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Daily Reminder Card */}
@@ -505,5 +576,63 @@ const styles = StyleSheet.create({
   deleteBtnText: {
     color: Colors.textPrimary,
     fontWeight: '700',
+  },
+  avatarRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 14,
+  },
+  avatarCard: {
+    flex: 1,
+    backgroundColor: Colors.secondaryBackground,
+    borderRadius: Radii.md,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    padding: 12,
+    alignItems: 'center',
+  },
+  avatarCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: 'rgba(139, 92, 246, 0.12)',
+  },
+  avatarThumbWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: Colors.borderActive,
+    marginBottom: 8,
+  },
+  avatarThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  checkBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFF',
+  },
+  avatarTitle: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  avatarTitleActive: {
+    color: Colors.textPrimary,
+  },
+  avatarClass: {
+    color: Colors.lightViolet,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
   },
 });

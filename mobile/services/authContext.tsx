@@ -9,23 +9,29 @@ import React, {
 import { ApiRequestError, AuthUser, ReminderPreferences, api } from './apiClient';
 import { cancelAllReminders } from './notificationService';
 import {
+  AvatarGender,
   clearAuthToken,
   clearReminderPrefsLocal,
   getAuthToken,
+  getSelectedAvatar,
   saveAuthToken,
   saveReminderPrefsLocal,
+  saveSelectedAvatar,
 } from './tokenStorage';
 
 interface AuthContextValue {
   user: AuthUser | null;
   token: string | null;
+  selectedAvatar: AvatarGender;
+  setAvatar: (avatar: AvatarGender) => Promise<void>;
   isHydrating: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (
     fullName: string,
     email: string,
     password: string,
-    confirmPassword: string
+    confirmPassword: string,
+    avatar?: AvatarGender
   ) => Promise<void>;
   updateReminder: (prefs: ReminderPreferences) => Promise<void>;
   deleteAccount: (password: string) => Promise<void>;
@@ -37,6 +43,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [selectedAvatar, setSelectedAvatarState] = useState<AvatarGender>('male');
   const [isHydrating, setIsHydrating] = useState(true);
 
   useEffect(() => {
@@ -44,7 +51,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function restoreSession() {
       try {
-        const storedToken = await getAuthToken();
+        const [storedToken, storedAvatar] = await Promise.all([
+          getAuthToken(),
+          getSelectedAvatar(),
+        ]);
+        if (active) {
+          setSelectedAvatarState(storedAvatar);
+        }
         if (!storedToken) {
           return;
         }
@@ -75,6 +88,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const setAvatar = useCallback(async (avatar: AvatarGender) => {
+    await saveSelectedAvatar(avatar);
+    setSelectedAvatarState(avatar);
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.login({ email, password });
     await saveAuthToken(res.token);
@@ -92,7 +110,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fullName: string,
       email: string,
       password: string,
-      confirmPassword: string
+      confirmPassword: string,
+      avatar: AvatarGender = 'male'
     ) => {
       const res = await api.register({
         fullName,
@@ -100,12 +119,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
         confirmPassword,
       });
-      await saveAuthToken(res.token);
-      await saveReminderPrefsLocal({
-        reminderEnabled: res.user.reminderEnabled,
-        reminderHour: res.user.reminderHour,
-        reminderMinute: res.user.reminderMinute,
-      });
+      await Promise.all([
+        saveAuthToken(res.token),
+        saveSelectedAvatar(avatar),
+        saveReminderPrefsLocal({
+          reminderEnabled: res.user.reminderEnabled,
+          reminderHour: res.user.reminderHour,
+          reminderMinute: res.user.reminderMinute,
+        }),
+      ]);
+      setSelectedAvatarState(avatar);
       setToken(res.token);
       setUser(res.user);
     },
@@ -145,6 +168,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       token,
+      selectedAvatar,
+      setAvatar,
       isHydrating,
       login,
       register,
@@ -155,6 +180,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       user,
       token,
+      selectedAvatar,
+      setAvatar,
       isHydrating,
       login,
       register,

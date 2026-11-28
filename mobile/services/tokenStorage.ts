@@ -3,6 +3,9 @@ import { Platform } from 'react-native';
 
 const TOKEN_KEY = 'streakup_auth_token';
 const REMINDER_KEY = 'streakup_reminder_prefs';
+const AVATAR_KEY = 'streakup_selected_avatar';
+
+export type AvatarGender = 'male' | 'female';
 
 export interface StoredReminderPrefs {
   reminderEnabled: boolean;
@@ -73,3 +76,13 @@ export async function getReminderPrefsLocal(): Promise<StoredReminderPrefs | nul
 export async function clearReminderPrefsLocal(): Promise<void> {
   await deleteItem(REMINDER_KEY);
 }
+
+export async function saveSelectedAvatar(avatar: AvatarGender): Promise<void> {
+  await setItem(AVATAR_KEY, avatar);
+}
+
+export async function getSelectedAvatar(): Promise<AvatarGender> {
+  const val = await getItem(AVATAR_KEY);
+  return val === 'female' ? 'female' : 'male';
+}
+

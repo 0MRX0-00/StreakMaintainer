@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Radii, Spacing } from '../../components/Theme';
 import { useAuth } from '../../services/authContext';
+import { AvatarGender } from '../../services/tokenStorage';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -24,6 +26,7 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [selectedAvatar, setSelectedAvatar] = useState<AvatarGender>('male');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -51,7 +54,13 @@ export default function RegisterScreen() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await register(trimmedName, trimmedEmail, password, confirmPassword);
+      await register(
+        trimmedName,
+        trimmedEmail,
+        password,
+        confirmPassword,
+        selectedAvatar
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create account');
     } finally {
@@ -124,6 +133,71 @@ export default function RegisterScreen() {
               autoCapitalize="none"
               onSubmitEditing={handleRegister}
             />
+
+            {/* 3D Hero Selection */}
+            <Text style={styles.avatarSectionLabel}>Choose Your 3D Hero</Text>
+            <Text style={styles.avatarSectionSub}>Select your starting avatar</Text>
+            <View style={styles.avatarRow}>
+              <Pressable
+                onPress={() => setSelectedAvatar('male')}
+                style={[
+                  styles.avatarCard,
+                  selectedAvatar === 'male' && styles.avatarCardActive,
+                ]}
+              >
+                <View style={styles.avatarThumbWrap}>
+                  <Image
+                    source={require('../../assets/avatars/male_3d.jpg')}
+                    style={styles.avatarThumb}
+                    resizeMode="cover"
+                  />
+                  {selectedAvatar === 'male' && (
+                    <View style={styles.checkBadge}>
+                      <Ionicons name="checkmark-sharp" size={12} color="#FFF" />
+                    </View>
+                  )}
+                </View>
+                <Text
+                  style={[
+                    styles.avatarTitle,
+                    selectedAvatar === 'male' && styles.avatarTitleActive,
+                  ]}
+                >
+                  Martial Artist
+                </Text>
+                <Text style={styles.avatarClass}>Striker</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setSelectedAvatar('female')}
+                style={[
+                  styles.avatarCard,
+                  selectedAvatar === 'female' && styles.avatarCardActive,
+                ]}
+              >
+                <View style={styles.avatarThumbWrap}>
+                  <Image
+                    source={require('../../assets/avatars/female_3d.jpg')}
+                    style={styles.avatarThumb}
+                    resizeMode="cover"
+                  />
+                  {selectedAvatar === 'female' && (
+                    <View style={styles.checkBadge}>
+                      <Ionicons name="checkmark-sharp" size={12} color="#FFF" />
+                    </View>
+                  )}
+                </View>
+                <Text
+                  style={[
+                    styles.avatarTitle,
+                    selectedAvatar === 'female' && styles.avatarTitleActive,
+                  ]}
+                >
+                  Urban Mystic
+                </Text>
+                <Text style={styles.avatarClass}>Ronin</Text>
+              </Pressable>
+            </View>
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -246,5 +320,74 @@ const styles = StyleSheet.create({
     color: Colors.lightViolet,
     fontSize: 14,
     fontWeight: '700',
+  },
+  avatarSectionLabel: {
+    color: Colors.lightViolet,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 18,
+    marginBottom: 2,
+  },
+  avatarSectionSub: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    marginBottom: 10,
+  },
+  avatarRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  avatarCard: {
+    flex: 1,
+    backgroundColor: Colors.secondaryBackground,
+    borderRadius: Radii.md,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    padding: 12,
+    alignItems: 'center',
+  },
+  avatarCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: 'rgba(139, 92, 246, 0.12)',
+  },
+  avatarThumbWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: Colors.borderActive,
+    marginBottom: 8,
+  },
+  avatarThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  checkBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFF',
+  },
+  avatarTitle: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  avatarTitleActive: {
+    color: Colors.textPrimary,
+  },
+  avatarClass: {
+    color: Colors.lightViolet,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
   },
 });
