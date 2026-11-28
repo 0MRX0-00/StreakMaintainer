@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, Radii, Spacing } from '../../components/Theme';
+import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
 import { api } from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
 
@@ -190,12 +190,12 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
-    fontSize: 25,
-    fontWeight: '800',
+    fontFamily: Fonts.pixel,
+    fontSize: 24,
   },
   subtitle: {
     color: Colors.textSecondary,
-    fontSize: 14,
+    fontSize: 13,
     textAlign: 'center',
     marginTop: 6,
   },
@@ -208,20 +208,20 @@ const styles = StyleSheet.create({
   },
   label: {
     color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
     marginBottom: 6,
     marginTop: 12,
   },
   input: {
-    backgroundColor: Colors.secondaryBackground,
-    borderWidth: 1,
+    backgroundColor: Colors.background,
+    borderWidth: 1.5,
     borderColor: Colors.border,
-    borderRadius: Radii.md,
+    borderRadius: Radii.sm,
     paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingVertical: 12,
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: 14,
   },
   errorText: {
     color: Colors.error,
@@ -249,15 +249,17 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     marginTop: Spacing.lg,
-    borderRadius: Radii.md,
+    borderRadius: Radii.sm,
     backgroundColor: Colors.primary,
-    paddingVertical: 15,
+    borderBottomWidth: 4,
+    borderBottomColor: Colors.deepViolet,
+    paddingVertical: 14,
     alignItems: 'center',
   },
   submitText: {
     color: Colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
+    fontFamily: Fonts.pixel,
+    fontSize: 15,
   },
   footerRow: {
     alignItems: 'center',

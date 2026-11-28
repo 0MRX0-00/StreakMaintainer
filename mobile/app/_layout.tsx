@@ -1,7 +1,8 @@
+import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '../components/Theme';
 import { AuthProvider, useAuth } from '../services/authContext';
@@ -50,6 +51,16 @@ function RootNavigationGuard() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    PixelRegular: require('../assets/fonts/PixelifySans-Regular.ttf'),
+    PixelDisplay: require('../assets/fonts/Silkscreen-Regular.ttf'),
+    PixelBold: require('../assets/fonts/Silkscreen-Bold.ttf'),
+  });
+
+  if (!fontsLoaded) {
+    return <View style={styles.splash} />;
+  }
+
   return (
     <SafeAreaProvider style={{ backgroundColor: Colors.background }}>
       <AuthProvider>
@@ -64,13 +75,5 @@ const styles = StyleSheet.create({
   splash: {
     flex: 1,
     backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  splashText: {
-    color: Colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
   },
 });

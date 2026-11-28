@@ -1,7 +1,6 @@
-// Register screen — RPG hero creation gate
+// Register screen — Habicat pixel-art Hero creation + Male/Female class picker
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,26 +15,30 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, Radii, Spacing } from '../../components/Theme';
+import { PixelHeroSprite } from '../../components/PixelHeroSprite';
+import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
 import { useAuth } from '../../services/authContext';
 import { AvatarGender } from '../../services/tokenStorage';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const AVATARS: { key: AvatarGender; name: string; role: string; img: ReturnType<typeof require>; color: string }[] = [
+const AVATARS: {
+  key: AvatarGender;
+  name: string;
+  role: string;
+  img: ReturnType<typeof require>;
+}[] = [
   {
     key: 'male',
-    name: 'Martial Artist',
-    role: 'Striker • STR build',
+    name: 'Martial Striker',
+    role: 'STR Fighter',
     img: require('../../assets/avatars/male_3d.jpg'),
-    color: Colors.primary,
   },
   {
     key: 'female',
     name: 'Urban Mystic',
-    role: 'Ronin • INT build',
+    role: 'INT Mage',
     img: require('../../assets/avatars/female_3d.jpg'),
-    color: '#A78BFA',
   },
 ];
 
@@ -53,10 +56,22 @@ export default function RegisterScreen() {
   async function handleRegister() {
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim().toLowerCase();
-    if (trimmedName.length < 2) { setError('Full name must be at least 2 characters.'); return; }
-    if (!EMAIL_REGEX.test(trimmedEmail)) { setError('Please enter a valid email address.'); return; }
-    if (password.length < 8) { setError('Password must be at least 8 characters long.'); return; }
-    if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
+    if (trimmedName.length < 2) {
+      setError('Hero name must be at least 2 characters.');
+      return;
+    }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
     setError(null);
     setIsSubmitting(true);
     try {
@@ -69,30 +84,64 @@ export default function RegisterScreen() {
   }
 
   const fields = [
-    { key: 'name', label: '🧙 Hero Name', value: fullName, setter: setFullName, placeholder: 'Your hero name', autoCapitalize: 'words' as const },
-    { key: 'email', label: '📧 Email Address', value: email, setter: setEmail, placeholder: 'hero@realm.com', keyboardType: 'email-address' as const, autoCapitalize: 'none' as const },
-    { key: 'password', label: '🔑 Password (min 8 chars)', value: password, setter: setPassword, placeholder: 'Create a strong password', secureTextEntry: true, autoCapitalize: 'none' as const },
-    { key: 'confirm', label: '🔑 Confirm Password', value: confirmPassword, setter: setConfirmPassword, placeholder: 'Re-enter your password', secureTextEntry: true, autoCapitalize: 'none' as const },
+    {
+      key: 'name',
+      label: 'Hero Name',
+      value: fullName,
+      setter: setFullName,
+      placeholder: 'Your hero name',
+      autoCapitalize: 'words' as const,
+    },
+    {
+      key: 'email',
+      label: 'Email Address',
+      value: email,
+      setter: setEmail,
+      placeholder: 'hero@realm.com',
+      keyboardType: 'email-address' as const,
+      autoCapitalize: 'none' as const,
+    },
+    {
+      key: 'password',
+      label: 'Password (min 8 chars)',
+      value: password,
+      setter: setPassword,
+      placeholder: 'Create a strong password',
+      secureTextEntry: true,
+      autoCapitalize: 'none' as const,
+    },
+    {
+      key: 'confirm',
+      label: 'Confirm Password',
+      value: confirmPassword,
+      setter: setConfirmPassword,
+      placeholder: 'Re-enter password',
+      secureTextEntry: true,
+      autoCapitalize: 'none' as const,
+    },
   ];
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+      >
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>⚔️ Create Your Hero</Text>
-            <Text style={styles.subtitle}>Choose your character and begin your adventure</Text>
+            <Text style={styles.title}>Create Your Hero</Text>
+            <Text style={styles.subtitle}>
+              Choose your pixel class and start building streaks
+            </Text>
           </View>
 
-          {/* ── AVATAR SELECTOR ── */}
+          {/* Character Class Picker */}
           <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>🛡️ Choose Your Hero Class</Text>
-            <Text style={styles.sectionSub}>Your avatar and class define your quest journey</Text>
+            <Text style={styles.sectionTitle}>Select Character</Text>
 
             <View style={styles.avatarRow}>
               {AVATARS.map((av) => {
@@ -103,42 +152,44 @@ export default function RegisterScreen() {
                     onPress={() => setSelectedAvatar(av.key)}
                     style={({ pressed }) => [
                       styles.avatarCard,
-                      active && { borderColor: av.color, backgroundColor: av.color + '18' },
+                      active && styles.avatarCardActive,
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <View style={[styles.avatarThumbWrap, active && { borderColor: av.color }]}>
-                      <Image source={av.img} style={styles.avatarThumb} resizeMode="cover" />
-                      {active && (
-                        <View style={[styles.checkBadge, { backgroundColor: av.color }]}>
-                          <Ionicons name="checkmark-sharp" size={12} color="#FFF" />
-                        </View>
-                      )}
-                    </View>
-                    <Text style={[styles.avatarName, active && { color: av.color }]}>{av.name}</Text>
-                    <Text style={styles.avatarRole}>{av.role}</Text>
-                    {active && (
-                      <View style={[styles.selectedPill, { backgroundColor: av.color + '25', borderColor: av.color + '55' }]}>
-                        <Text style={[styles.selectedPillText, { color: av.color }]}>Selected ✓</Text>
+                    <View style={styles.previewPair}>
+                      <PixelHeroSprite gender={av.key} stage="Warrior" size={56} />
+                      <View style={[styles.thumbWrap, active && { borderColor: Colors.primary }]}>
+                        <Image source={av.img} style={styles.thumbImg} resizeMode="cover" />
                       </View>
-                    )}
+                    </View>
+                    <Text style={[styles.avatarName, active && { color: Colors.textPrimary }]}>
+                      {av.name}
+                    </Text>
+                    <Text style={styles.avatarRole}>{av.role}</Text>
+                    <View style={[styles.selectedPill, active && styles.selectedPillActive]}>
+                      <Text style={styles.selectedPillText}>
+                        {active ? 'Selected ✓' : 'Choose'}
+                      </Text>
+                    </View>
                   </Pressable>
                 );
               })}
             </View>
           </View>
 
-          {/* ── FORM CARD ── */}
+          {/* Form Card */}
           <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>📋 Account Details</Text>
+            <Text style={styles.sectionTitle}>Hero Details</Text>
 
             {fields.map((f) => (
               <View key={f.key} style={styles.fieldGroup}>
                 <Text style={styles.fieldLabel}>{f.label}</Text>
-                <View style={[
-                  styles.inputWrap,
-                  focused === f.key && styles.inputWrapFocused,
-                ]}>
+                <View
+                  style={[
+                    styles.inputWrap,
+                    focused === f.key && styles.inputWrapFocused,
+                  ]}
+                >
                   <TextInput
                     style={styles.input}
                     value={f.value}
@@ -168,23 +219,16 @@ export default function RegisterScreen() {
               onPress={handleRegister}
               disabled={isSubmitting}
               style={({ pressed }) => [
-                styles.submitWrap,
-                pressed && { opacity: 0.88 },
+                styles.submitBtn,
+                pressed && { opacity: 0.9, transform: [{ translateY: 1 }] },
                 isSubmitting && { opacity: 0.55 },
               ]}
             >
-              <LinearGradient
-                colors={[Colors.accentViolet, Colors.primary, '#A78BFA']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.submitBtn}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator color={Colors.textPrimary} />
-                ) : (
-                  <Text style={styles.submitText}>🚀 Begin Your Quest</Text>
-                )}
-              </LinearGradient>
+              {isSubmitting ? (
+                <ActivityIndicator color={Colors.textPrimary} />
+              ) : (
+                <Text style={styles.submitText}>Begin Quest</Text>
+              )}
             </Pressable>
 
             <View style={styles.loginRow}>
@@ -213,87 +257,104 @@ const styles = StyleSheet.create({
   },
 
   header: { alignItems: 'center', paddingTop: 4 },
-  title: { color: Colors.textPrimary, fontSize: 24, fontWeight: '900' },
-  subtitle: { color: Colors.textSecondary, fontSize: 13, marginTop: 4, textAlign: 'center' },
+  title: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 24,
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    marginTop: 4,
+    textAlign: 'center',
+  },
 
   sectionCard: {
     backgroundColor: Colors.cardBackground,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radii.xl,
+    borderRadius: Radii.lg,
     padding: Spacing.md,
-    gap: Spacing.sm,
+    gap: 10,
   },
-  sectionTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800' },
-  sectionSub: { color: Colors.textSecondary, fontSize: 12, marginTop: -4 },
+  sectionTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 15,
+  },
 
-  // Avatar picker
   avatarRow: { flexDirection: 'row', gap: 10 },
   avatarCard: {
     flex: 1,
-    backgroundColor: Colors.secondaryBackground,
-    borderRadius: Radii.lg,
-    borderWidth: 2,
+    backgroundColor: Colors.background,
+    borderRadius: Radii.md,
+    borderWidth: 1.5,
     borderColor: Colors.border,
-    padding: 12,
+    padding: 10,
     alignItems: 'center',
     gap: 5,
   },
-  avatarThumbWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  avatarCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primarySoft,
+  },
+  previewPair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  thumbWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     overflow: 'hidden',
-    borderWidth: 2.5,
+    borderWidth: 1.5,
     borderColor: Colors.border,
   },
-  avatarThumb: { width: '100%', height: '100%' },
-  checkBadge: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#FFF',
+  thumbImg: { width: '100%', height: '160%', top: '-10%' },
+  avatarName: {
+    color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
   },
-  avatarName: { color: Colors.textSecondary, fontSize: 13, fontWeight: '800' },
-  avatarRole: { color: Colors.textMuted, fontSize: 10, fontWeight: '600' },
+  avatarRole: { color: Colors.textMuted, fontSize: 10 },
   selectedPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radii.full,
+    backgroundColor: Colors.cardBackground,
     borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
     marginTop: 2,
   },
-  selectedPillText: { fontSize: 10, fontWeight: '800' },
+  selectedPillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  selectedPillText: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 11,
+  },
 
-  // Fields
-  fieldGroup: { gap: 5 },
+  fieldGroup: { gap: 4 },
   fieldLabel: {
     color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
     fontSize: 12,
-    fontWeight: '700',
   },
   inputWrap: {
-    backgroundColor: Colors.secondaryBackground,
+    backgroundColor: Colors.background,
     borderWidth: 1.5,
     borderColor: Colors.border,
     borderRadius: Radii.sm,
-    overflow: 'hidden',
   },
-  inputWrapFocused: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.questBg,
-  },
+  inputWrapFocused: { borderColor: Colors.primary },
   input: {
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 11,
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: 14,
   },
 
   errorBox: {
@@ -306,13 +367,28 @@ const styles = StyleSheet.create({
     borderRadius: Radii.sm,
     padding: 10,
   },
-  errorText: { color: Colors.error, fontSize: 13, flex: 1 },
+  errorText: { color: Colors.error, fontSize: 12, flex: 1 },
 
-  submitWrap: { borderRadius: Radii.md, overflow: 'hidden', marginTop: 4 },
-  submitBtn: { paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
-  submitText: { color: Colors.textPrimary, fontSize: 16, fontWeight: '900', letterSpacing: 0.5 },
+  submitBtn: {
+    backgroundColor: Colors.primary,
+    borderBottomWidth: 4,
+    borderBottomColor: Colors.deepViolet,
+    borderRadius: Radii.sm,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  submitText: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 16,
+  },
 
   loginRow: { flexDirection: 'row', justifyContent: 'center' },
   loginText: { color: Colors.textSecondary, fontSize: 13 },
-  loginLink: { color: Colors.lightViolet, fontSize: 13, fontWeight: '700' },
+  loginLink: {
+    color: Colors.lightViolet,
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
+  },
 });

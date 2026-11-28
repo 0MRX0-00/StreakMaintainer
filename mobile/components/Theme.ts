@@ -1,47 +1,60 @@
-// StreakUp — Pixel-Art RPG Theme System
-// Violet dark-fantasy palette + game-layout tokens
+// StreakUp — Habicat-Inspired Pixel-Art RPG Theme System
 export const Colors = {
-  // Core backgrounds
-  background: '#100B1F',
-  secondaryBackground: '#1A1230',
-  cardBackground: '#24183D',
-  surfaceRaised: '#2C1E4A',    // slightly lighter card surface
+  // Core dark backgrounds (exact matte charcoal-violet from reference)
+  background: '#181622',
+  secondaryBackground: '#1E1B2B',
+  cardBackground: '#242132',
+  surfaceRaised: '#2D2940',
+  bannerIndigoTop: '#24294D',
+  bannerIndigoBottom: '#1C1A2B',
 
   // Violet spectrum
   primary: '#8B5CF6',
   deepViolet: '#6D28D9',
-  lightViolet: '#C4B5FD',
-  accentViolet: '#7C3AED',
+  lightViolet: '#A78BFA',
+  accentViolet: '#9353FF',
 
   // Text
-  textPrimary: '#F5F3FF',
-  textSecondary: '#A69DBB',
-  textMuted: '#6B5F82',
+  textPrimary: '#F4F3F8',
+  textSecondary: '#8F8B9F',
+  textMuted: '#635E74',
 
-  // Semantic
-  success: '#34D399',
-  successSoft: 'rgba(52, 211, 153, 0.12)',
+  // Semantic & RPG HUD colors
+  success: '#22C55E',
+  successSoft: 'rgba(34, 197, 94, 0.14)',
   error: '#F87171',
-  errorSoft: 'rgba(248, 113, 113, 0.12)',
-  warning: '#FBBF24',
+  errorSoft: 'rgba(248, 113, 113, 0.14)',
+  warning: '#F5C542',
 
-  // Accent aliases
+  // RPG accents
   flame: '#F59E0B',
-  flameSoft: 'rgba(245, 158, 11, 0.12)',
-  gold: '#FBBF24',
-  goldSoft: 'rgba(251, 191, 36, 0.14)',
+  flameSoft: 'rgba(245, 158, 11, 0.14)',
+  gold: '#F5C542',
+  goldSoft: 'rgba(245, 197, 66, 0.16)',
+  heartRed: '#EF4444',
+  gemCyan: '#22D3EE',
+  pawPink: '#EC4899',
 
   // Borders & surfaces
-  border: '#342654',
+  border: '#332F44',
+  divider: '#2E2A3E',
   borderActive: '#8B5CF6',
-  borderSuccess: 'rgba(52,211,153,0.4)',
-  mutedSurface: '#2D2347',
-  primarySoft: 'rgba(139, 92, 246, 0.14)',
-  primaryMid: 'rgba(139, 92, 246, 0.25)',
+  borderSuccess: 'rgba(34, 197, 94, 0.4)',
+  mutedSurface: '#2A2639',
+  primarySoft: 'rgba(139, 92, 246, 0.16)',
+  primaryMid: 'rgba(139, 92, 246, 0.28)',
+  trackBg: '#171421',
+  trackBorder: '#3F3A52',
 
-  // Pixel-art tinted backgrounds for stat badges
-  statBg: '#1E1538',
-  questBg: '#1C1430',
+  // Legacy aliases kept for compatibility
+  statBg: '#242132',
+  questBg: '#1E1B2B',
+} as const;
+
+export const Fonts = {
+  pixel: 'PixelRegular',
+  pixelHud: 'PixelDisplay',
+  pixelBold: 'PixelBold',
 } as const;
 
 export const Spacing = {
@@ -53,15 +66,14 @@ export const Spacing = {
 } as const;
 
 export const Radii = {
-  xs: 6,
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 22,
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 14,
+  xl: 18,
   full: 999,
 } as const;
 
-// Pixel-art inspired border widths
 export const Borders = {
   thin: 1,
   regular: 1.5,

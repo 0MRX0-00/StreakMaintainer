@@ -1,6 +1,7 @@
-// History / Calendar screen — RPG progress journal aesthetic
+// Progress & Journal screen — Inspired by Habicat Screenshots 6 & 7:
+// Hi Hero + Settings -> Hero Card -> STR/INT/AGI -> Rank Key Banner -> Tracking + Paw Matrix -> Calendar + Achievements
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,15 +12,26 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, Radii, Spacing } from '../../components/Theme';
-import { CompletionHistoryDTO, api } from '../../services/apiClient';
+import { HabicatHeroCard } from '../../components/HabicatHeroCard';
+import {
+  PixelFeatherIcon,
+  PixelKeyIcon,
+  PixelPawIcon,
+  PixelStaffIcon,
+  PixelSwordIcon,
+} from '../../components/PixelIcons';
+import { RankInfoModal } from '../../components/RankInfoModal';
+import { getLeagueRank } from '../../components/RankSystem';
+import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
+import { CompletionHistoryDTO, ProgressDTO, api } from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_NAMES = [
-  'January','February','March','April','May','June',
-  'July','August','September','October','November','December',
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
 ];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function getInitialMonthKey(): string {
   const now = new Date();
@@ -38,24 +50,31 @@ function formatMonthLabel(monthKey: string): string {
 }
 
 export default function CalendarScreen() {
-  const { token } = useAuth();
+  const { user, token } = useAuth();
+  const router = useRouter();
   const [month, setMonth] = useState(getInitialMonthKey);
   const [history, setHistory] = useState<CompletionHistoryDTO | null>(null);
+  const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isRankModalOpen, setIsRankModalOpen] = useState(false);
 
-  const loadHistory = useCallback(
+  const loadData = useCallback(
     async (targetMonth: string) => {
       if (!token) return;
       setIsLoading(true);
       setError(null);
       try {
-        const res = await api.getHistory(token, targetMonth);
-        setHistory(res.history);
-        setSelectedDate((prev) => prev ?? res.history.todayKey);
+        const [histRes, progRes] = await Promise.all([
+          api.getHistory(token, targetMonth),
+          api.getProgress(token),
+        ]);
+        setHistory(histRes.history);
+        setProgress(progRes.progress);
+        setSelectedDate((prev) => prev ?? histRes.history.todayKey);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load history');
+        setError(err instanceof Error ? err.message : 'Failed to load journal');
       } finally {
         setIsLoading(false);
       }
@@ -64,7 +83,9 @@ export default function CalendarScreen() {
   );
 
   useFocusEffect(
-    useCallback(() => { void loadHistory(month); }, [loadHistory, month])
+    useCallback(() => {
+      void loadData(month);
+    }, [loadData, month])
   );
 
   const completedSet = useMemo(
@@ -84,6 +105,30 @@ export default function CalendarScreen() {
     return cells;
   }, [month]);
 
+  // 3-month paw matrix data matching Screenshots 6 & 7
+  const pawMonths = useMemo(() => {
+    const [curY, curM] = getInitialMonthKey().split('-').map(Number);
+    const months: { label: string; days: { key: string; filled: boolean; isToday: boolean }[] }[] = [];
+    for (let offset = -2; offset <= 0; offset++) {
+      const d = new Date(curY, curM - 1 + offset, 1);
+      const y = d.getFullYear();
+      const m = d.getMonth() + 1;
+      const mKey = `${y}-${String(m).padStart(2, '0')}`;
+      const count = new Date(y, m, 0).getDate();
+      const days: { key: string; filled: boolean; isToday: boolean }[] = [];
+      for (let day = 1; day <= count; day++) {
+        const key = `${mKey}-${String(day).padStart(2, '0')}`;
+        days.push({
+          key,
+          filled: completedSet.has(key),
+          isToday: key === history?.todayKey,
+        });
+      }
+      months.push({ label: SHORT_MONTHS[m - 1], days });
+    }
+    return months;
+  }, [completedSet, history?.todayKey]);
+
   function getDayStatus(dateKey: string): 'completed' | 'missed' | 'pending' | 'future' {
     if (completedSet.has(dateKey)) return 'completed';
     const todayKey = history?.todayKey ?? '';
@@ -95,84 +140,192 @@ export default function CalendarScreen() {
 
   function describeSelectedDate(dateKey: string): string {
     const status = getDayStatus(dateKey);
-    if (status === 'completed') return '✅ Quest completed! +10 XP earned';
-    if (status === 'missed') return '❌ Quest missed — keep going!';
-    if (status === 'pending') return '⚔️ Today — your quest awaits';
-    if (history?.habitCreatedDate && dateKey < history.habitCreatedDate) return '📜 Before quest was created';
-    return '🔮 Upcoming date';
+    if (status === 'completed') return 'Quest completed! +10 XP earned';
+    if (status === 'missed') return 'Quest missed — restart your flame today';
+    if (status === 'pending') return 'Today — check in on your habits';
+    if (history?.habitCreatedDate && dateKey < history.habitCreatedDate) return 'Before your first quest';
+    return 'Upcoming date';
   }
 
-  // Completion percentage
-  const completionPct = useMemo(() => {
-    const days = calendarCells.filter((c) => c !== null);
-    const completed = days.filter((c) => c && getDayStatus(c.dateKey) === 'completed').length;
-    const eligible = days.filter((c) => {
-      if (!c) return false;
-      const s = getDayStatus(c.dateKey);
-      return s === 'completed' || s === 'missed';
-    }).length;
-    return eligible > 0 ? Math.round((completed / eligible) * 100) : 0;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calendarCells, completedSet, history]);
+  const level = progress?.currentLevel ?? 1;
+  const stage = progress?.characterStage ?? 'Beginner';
+  const totalXp = progress?.totalXp ?? 0;
+  const currentStreak = history?.currentStreak ?? progress?.currentStreak ?? 0;
+  const longestStreak = history?.longestStreak ?? progress?.longestStreak ?? 0;
+  const habits = progress?.habits ?? [];
+  const doneToday = habits.filter((h) => h.completedToday).length;
+  const totalCheckIns = Math.max(completedSet.size, Math.floor(totalXp / 10));
+  const league = getLeagueRank(level);
+
+  // Derived RPG stats (matching Screenshot 7)
+  const strStat = Math.max(1, Math.round(level * 4 + currentStreak * 2));
+  const intStat = Math.max(1, Math.round(level * 3 + Math.floor(totalXp / 25)));
+  const agiStat = Math.max(1, Math.round(level * 2 + longestStreak * 2));
+
+  const achievements = [
+    {
+      id: 'first',
+      title: 'First Step',
+      desc: 'Complete your first daily habit',
+      unlocked: totalXp >= 10,
+      icon: '⚔️',
+    },
+    {
+      id: 'streak3',
+      title: '3-Day Flame',
+      desc: 'Reach a 3-day habit streak',
+      unlocked: longestStreak >= 3,
+      icon: '🔥',
+    },
+    {
+      id: 'lv5',
+      title: 'Arcane Apprentice',
+      desc: 'Evolve your hero at Level 5',
+      unlocked: level >= 5,
+      icon: '🔮',
+    },
+    {
+      id: 'lv10',
+      title: 'Mythic Warrior',
+      desc: 'Reach Hero Level 10',
+      unlocked: level >= 10,
+      icon: '👑',
+    },
+  ];
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      {/* Top Header (Screenshot 6 & 7: "Hi, Name" + "Settings") */}
+      <View style={styles.topHeader}>
+        <View style={{ width: 54 }} />
+        <Text style={styles.hiTitle} numberOfLines={1}>
+          Hi, {user?.fullName ?? 'Adventurer'}
+        </Text>
+        <Pressable onPress={() => router.push('/(app)/settings')} hitSlop={8}>
+          <Text style={styles.settingsLink}>Settings</Text>
+        </Pressable>
+      </View>
+
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* Hero Card (Screenshot 7) */}
+        <HabicatHeroCard
+          stage={stage}
+          xpIntoLevel={progress?.xpIntoLevel ?? 0}
+          xpForNextLevel={progress?.xpForNextLevel ?? 100}
+          doneCount={doneToday}
+          totalCount={habits.length}
+        />
 
-        {/* Page title */}
-        <View style={styles.pageHeader}>
-          <Text style={styles.pageTitle}>📜 Quest Journal</Text>
-          <Text style={styles.pageSub}>Your habit completion history</Text>
+        {/* STR / INT / AGI 3-card row (Screenshot 7) */}
+        <View style={styles.attrRow}>
+          <View style={styles.attrCard}>
+            <PixelSwordIcon size={22} />
+            <View>
+              <Text style={styles.attrLabel}>STR</Text>
+              <Text style={styles.attrVal}>{strStat}</Text>
+            </View>
+          </View>
+          <View style={styles.attrCard}>
+            <PixelStaffIcon size={22} />
+            <View>
+              <Text style={styles.attrLabel}>INT</Text>
+              <Text style={styles.attrVal}>{intStat}</Text>
+            </View>
+          </View>
+          <View style={styles.attrCard}>
+            <PixelFeatherIcon size={22} />
+            <View>
+              <Text style={styles.attrLabel}>AGI</Text>
+              <Text style={styles.attrVal}>{agiStat}</Text>
+            </View>
+          </View>
         </View>
 
-        {/* ── STREAK STAT CARDS ── */}
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statIcon}>🔥</Text>
-            <Text style={styles.statValue}>{history?.currentStreak ?? 0}</Text>
-            <Text style={styles.statLabel}>CURRENT{'\n'}STREAK</Text>
+        {/* Purple-Bordered Rank Banner (exact Screenshot 7 "Upgrade to Unlock" style) */}
+        <Pressable
+          onPress={() => setIsRankModalOpen(true)}
+          style={({ pressed }) => [styles.rankBanner, pressed && { opacity: 0.85 }]}
+        >
+          <View style={styles.rankBannerLeft}>
+            <PixelKeyIcon size={20} />
+            <Text style={styles.rankBannerText} numberOfLines={1}>
+              {league.name} · {league.title}
+            </Text>
           </View>
-          <View style={[styles.statCard, styles.statCardMid]}>
-            <Text style={styles.statIcon}>🏆</Text>
-            <Text style={styles.statValue}>{history?.longestStreak ?? 0}</Text>
-            <Text style={styles.statLabel}>LONGEST{'\n'}STREAK</Text>
+          <Text style={styles.rankBannerLink}>View !</Text>
+        </Pressable>
+
+        {/* Tracking Section (Screenshot 6 & 7) */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Tracking</Text>
+          <Text style={styles.sectionAction}>{formatMonthLabel(month)}</Text>
+        </View>
+
+        <View style={styles.statsSummaryCard}>
+          <View style={styles.summaryCol}>
+            <Text style={styles.summaryLabel}>Total Check-ins</Text>
+            <Text style={styles.summaryVal}>{totalCheckIns} times</Text>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statIcon}>⚡</Text>
-            <Text style={styles.statValue}>{completionPct}%</Text>
-            <Text style={styles.statLabel}>THIS{'\n'}MONTH</Text>
+          <View style={styles.summaryCol}>
+            <Text style={styles.summaryLabel}>Best Streak</Text>
+            <Text style={styles.summaryVal}>{longestStreak} days</Text>
+          </View>
+          <View style={styles.summaryCol}>
+            <Text style={styles.summaryLabel}>Streak</Text>
+            <Text style={styles.summaryVal}>{currentStreak} days</Text>
           </View>
         </View>
 
-        {/* ── CALENDAR CARD ── */}
+        {/* 3-Month Pixel Paw Matrix Card (Screenshot 6 & 7) */}
+        <View style={styles.pawMatrixCard}>
+          {pawMonths.map((pm) => (
+            <View key={pm.label} style={styles.pawMonthRow}>
+              <Text style={styles.pawMonthLabel}>{pm.label}</Text>
+              <View style={styles.pawGrid}>
+                {pm.days.map((d) => (
+                  <View
+                    key={d.key}
+                    style={[styles.pawCell, d.isToday && styles.pawCellToday]}
+                  >
+                    <PixelPawIcon
+                      size={11}
+                      filled={d.filled}
+                      fillColor={Colors.pawPink}
+                      emptyColor="#423D57"
+                    />
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {/* Full Interactive Monthly Calendar */}
         <View style={styles.calendarCard}>
-          {/* Month nav */}
           <View style={styles.monthNav}>
             <Pressable
               onPress={() => setMonth((m) => shiftMonth(m, -1))}
-              style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.65 }]}
+              style={styles.navBtn}
             >
-              <Ionicons name="chevron-back" size={18} color={Colors.textPrimary} />
+              <Ionicons name="chevron-back" size={16} color={Colors.textPrimary} />
             </Pressable>
             <Text style={styles.monthTitle}>{formatMonthLabel(month)}</Text>
             <Pressable
               onPress={() => setMonth((m) => shiftMonth(m, 1))}
-              style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.65 }]}
+              style={styles.navBtn}
             >
-              <Ionicons name="chevron-forward" size={18} color={Colors.textPrimary} />
+              <Ionicons name="chevron-forward" size={16} color={Colors.textPrimary} />
             </Pressable>
           </View>
 
-          {/* Weekday headers */}
           <View style={styles.weekRow}>
             {WEEKDAYS.map((d, i) => (
               <Text key={i} style={styles.weekDay}>{d}</Text>
             ))}
           </View>
 
-          {/* Day grid */}
           {isLoading && !history ? (
-            <View style={styles.loaderWrap}>
+            <View style={{ paddingVertical: 24, alignItems: 'center' }}>
               <ActivityIndicator color={Colors.primary} />
             </View>
           ) : (
@@ -182,7 +335,6 @@ export default function CalendarScreen() {
                 const status = getDayStatus(cell.dateKey);
                 const isToday = cell.dateKey === history?.todayKey;
                 const isSelected = cell.dateKey === selectedDate;
-
                 return (
                   <Pressable
                     key={cell.dateKey}
@@ -196,13 +348,15 @@ export default function CalendarScreen() {
                     ]}
                   >
                     {status === 'completed' ? (
-                      <Text style={styles.dayCheckmark}>✓</Text>
+                      <Ionicons name="checkmark" size={14} color="#FFF" />
                     ) : (
-                      <Text style={[
-                        styles.dayNum,
-                        status === 'missed' && styles.dayNumMissed,
-                        isToday && styles.dayNumToday,
-                      ]}>
+                      <Text
+                        style={[
+                          styles.dayNum,
+                          status === 'missed' && { color: Colors.textMuted },
+                          isToday && { color: Colors.lightViolet },
+                        ]}
+                      >
                         {cell.day}
                       </Text>
                     )}
@@ -212,24 +366,14 @@ export default function CalendarScreen() {
             </View>
           )}
 
-          {/* Legend */}
-          <View style={styles.legendRow}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
-              <Text style={styles.legendText}>Completed</Text>
+          {selectedDate ? (
+            <View style={styles.selectedInfo}>
+              <Text style={styles.selectedDateText}>{selectedDate}</Text>
+              <Text style={styles.selectedStatusText}>{describeSelectedDate(selectedDate)}</Text>
             </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: Colors.mutedSurface }]} />
-              <Text style={styles.legendText}>Missed</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { borderWidth: 1.5, borderColor: Colors.primary }]} />
-              <Text style={styles.legendText}>Today</Text>
-            </View>
-          </View>
+          ) : null}
         </View>
 
-        {/* Error */}
         {error ? (
           <View style={styles.errorBox}>
             <Ionicons name="alert-circle" size={15} color={Colors.error} />
@@ -237,124 +381,291 @@ export default function CalendarScreen() {
           </View>
         ) : null}
 
-        {/* Selected date info */}
-        {selectedDate ? (
-          <View style={styles.selectedCard}>
-            <Text style={styles.selectedDateText}>{selectedDate}</Text>
-            <Text style={styles.selectedStatusText}>{describeSelectedDate(selectedDate)}</Text>
-          </View>
-        ) : null}
+        {/* Achievements Card (Screenshot 6) */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Achievements</Text>
+          <Text style={styles.sectionAction}>
+            {achievements.filter((a) => a.unlocked).length}/{achievements.length}
+          </Text>
+        </View>
+
+        <View style={styles.achievementsCard}>
+          {achievements.map((ach, idx) => (
+            <View
+              key={ach.id}
+              style={[
+                styles.achRow,
+                idx < achievements.length - 1 && styles.achRowBorder,
+                !ach.unlocked && { opacity: 0.45 },
+              ]}
+            >
+              <Text style={styles.achIcon}>{ach.icon}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.achTitle}>{ach.title}</Text>
+                <Text style={styles.achDesc}>{ach.desc}</Text>
+              </View>
+              <View style={[styles.achBadge, ach.unlocked && styles.achBadgeDone]}>
+                <Text style={styles.achBadgeText}>
+                  {ach.unlocked ? 'EARNED' : 'LOCKED'}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
       </ScrollView>
+
+      <RankInfoModal
+        visible={isRankModalOpen}
+        currentLevel={level}
+        onClose={() => setIsRankModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
-  scroll: {
-    padding: Spacing.md,
-    gap: Spacing.md,
-    paddingBottom: 28,
-  },
-
-  pageHeader: { gap: 2 },
-  pageTitle: { color: Colors.textPrimary, fontSize: 22, fontWeight: '900' },
-  pageSub: { color: Colors.textSecondary, fontSize: 12 },
-
-  // Stats
-  statsRow: { flexDirection: 'row', gap: 8 },
-  statCard: {
-    flex: 1,
-    backgroundColor: Colors.cardBackground,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radii.lg,
-    padding: 12,
+  topHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.md,
+    paddingTop: 10,
+    paddingBottom: 10,
   },
-  statCardMid: { borderColor: Colors.goldSoft },
-  statIcon: { fontSize: 20 },
-  statValue: { color: Colors.textPrimary, fontSize: 20, fontWeight: '900' },
-  statLabel: {
-    color: Colors.textMuted,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+  hiTitle: {
+    flex: 1,
     textAlign: 'center',
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 17,
+  },
+  settingsLink: {
+    color: Colors.primary,
+    fontFamily: Fonts.pixel,
+    fontSize: 14,
   },
 
-  // Calendar
+  scroll: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: 28,
+    gap: 12,
+  },
+
+  // STR / INT / AGI
+  attrRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  attrCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radii.md,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+  },
+  attrLabel: {
+    color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
+    fontSize: 11,
+  },
+  attrVal: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 16,
+  },
+
+  // Rank Banner
+  rankBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(139, 92, 246, 0.14)',
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+    borderRadius: Radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  rankBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  rankBannerText: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 14,
+    flex: 1,
+  },
+  rankBannerLink: {
+    color: Colors.lightViolet,
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
+    marginLeft: 8,
+  },
+
+  // Section header
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  sectionTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 16,
+  },
+  sectionAction: {
+    color: Colors.primary,
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
+  },
+
+  // Tracking summary
+  statsSummaryCard: {
+    flexDirection: 'row',
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radii.md,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+  },
+  summaryCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  summaryLabel: {
+    color: Colors.textSecondary,
+    fontSize: 11,
+  },
+  summaryVal: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 16,
+  },
+
+  // 3-Month Paw Matrix
+  pawMatrixCard: {
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radii.md,
+    padding: 12,
+    gap: 10,
+  },
+  pawMonthRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  pawMonthLabel: {
+    width: 30,
+    color: Colors.textSecondary,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  pawGrid: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  pawCell: {
+    width: 15,
+    height: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 3,
+  },
+  pawCellToday: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: Colors.primary,
+  },
+
+  // Monthly calendar
   calendarCard: {
     backgroundColor: Colors.cardBackground,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radii.xl,
+    borderRadius: Radii.lg,
     padding: Spacing.md,
   },
   monthNav: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
+    marginBottom: 10,
   },
   navBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: Colors.secondaryBackground,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  monthTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800' },
-
+  monthTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 15,
+  },
   weekRow: { flexDirection: 'row', marginBottom: 6 },
   weekDay: {
     flex: 1,
     textAlign: 'center',
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
     fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
   },
-
-  loaderWrap: { paddingVertical: 32, alignItems: 'center' },
-
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   dayCell: {
     width: '14.285%',
     aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 2,
-    borderRadius: 7,
+    borderRadius: 6,
   },
   dayCellCompleted: { backgroundColor: Colors.primary },
   dayCellMissed: { backgroundColor: Colors.mutedSurface },
   dayCellToday: { borderWidth: 1.5, borderColor: Colors.primary },
   dayCellSelected: { borderWidth: 1.5, borderColor: Colors.lightViolet },
-
-  dayCheckmark: { color: '#fff', fontSize: 13, fontWeight: '900' },
-  dayNum: { color: Colors.textPrimary, fontSize: 13, fontWeight: '600' },
-  dayNumMissed: { color: Colors.textMuted },
-  dayNumToday: { color: Colors.lightViolet, fontWeight: '900' },
-
-  legendRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 20,
-    marginTop: Spacing.md,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+  dayNum: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
   },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { color: Colors.textSecondary, fontSize: 11, fontWeight: '600' },
+  selectedInfo: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Colors.divider,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  selectedDateText: {
+    color: Colors.lightViolet,
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+  selectedStatusText: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+  },
 
-  // Error
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -365,17 +676,52 @@ const styles = StyleSheet.create({
     borderRadius: Radii.sm,
     padding: 10,
   },
-  errorText: { color: Colors.error, fontSize: 13, flex: 1 },
+  errorText: { color: Colors.error, fontSize: 12, flex: 1 },
 
-  // Selected date
-  selectedCard: {
+  // Achievements
+  achievementsCard: {
     backgroundColor: Colors.cardBackground,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radii.lg,
-    padding: Spacing.md,
-    gap: 4,
+    overflow: 'hidden',
   },
-  selectedDateText: { color: Colors.lightViolet, fontSize: 12, fontWeight: '700' },
-  selectedStatusText: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  achRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    gap: 12,
+  },
+  achRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
+  },
+  achIcon: { fontSize: 22 },
+  achTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 14,
+  },
+  achDesc: {
+    color: Colors.textSecondary,
+    fontSize: 11,
+    marginTop: 1,
+  },
+  achBadge: {
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  achBadgeDone: {
+    backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primary,
+  },
+  achBadgeText: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 10,
+  },
 });

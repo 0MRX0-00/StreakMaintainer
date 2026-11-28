@@ -8,8 +8,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LEAGUE_RANKS, LeagueRank, getLeagueRank, getNextLeagueRank } from './RankSystem';
-import { Colors, Radii, Spacing } from './Theme';
+import { LEAGUE_RANKS, getLeagueRank, getNextLeagueRank } from './RankSystem';
+import { Colors, Fonts, Radii, Spacing } from './Theme';
 
 interface RankInfoModalProps {
   visible: boolean;
@@ -239,11 +239,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
-    backgroundColor: '#1E1435',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    backgroundColor: Colors.background,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     borderWidth: 1,
-    borderColor: '#342654',
+    borderColor: Colors.border,
     paddingTop: 20,
     paddingHorizontal: 20,
     paddingBottom: 28,
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#2C1E4A',
+    borderBottomColor: Colors.divider,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -265,29 +265,30 @@ const styles = StyleSheet.create({
   trophyBadge: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    borderRadius: 10,
+    backgroundColor: Colors.goldSoft,
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: Colors.gold,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    color: '#F5F3FF',
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
     fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 0.8,
   },
   headerSub: {
-    color: '#A69DBB',
+    color: Colors.textSecondary,
     fontSize: 12,
     marginTop: 2,
   },
   closeBtn: {
     width: 34,
     height: 34,
-    borderRadius: 17,
-    backgroundColor: '#281A45',
+    borderRadius: 8,
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,11 +1,8 @@
-// Dashboard — Habicat-inspired RPG habit tracker layout
-// Profile bar → streak card → hero panel (char + XP bars) → quest list
+// Dashboard — Exact Habicat-inspired dark RPG layout:
+// Top HUD bar -> Horizontal Hero Card -> 7-Day Week Strip -> Habits/Quest List + Floating '+' FAB
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,13 +11,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { HabicatHeroCard } from '../../components/HabicatHeroCard';
 import { HabitCard } from '../../components/HabitCard';
 import { LevelUpBanner } from '../../components/LevelUpBanner';
+import { PixelHudBar } from '../../components/PixelHudBar';
 import { RankInfoModal } from '../../components/RankInfoModal';
-import { getLeagueRank } from '../../components/RankSystem';
-import { RpgCharacter } from '../../components/RpgCharacter';
-import { Colors, Radii, Spacing } from '../../components/Theme';
-import { XpProgressBar } from '../../components/XpProgressBar';
+import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
 import {
   ApiRequestError,
   CharacterStage,
@@ -28,6 +24,11 @@ import {
   api,
 } from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
+import {
+  PlayerInventoryState,
+  attackBoss,
+  loadInventoryState,
+} from '../../services/inventoryService';
 import {
   ensureNotificationPermission,
   syncDailyReminder,
@@ -39,16 +40,19 @@ function getStageForLevel(level: number): CharacterStage {
   return 'Beginner';
 }
 
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 export default function DashboardScreen() {
-  const { user, token, selectedAvatar, logout } = useAuth();
-  const router = useRouter();
+  const { user, token, logout } = useAuth();
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [inv, setInv] = useState<PlayerInventoryState | null>(null);
+  const [bossHitNotice, setBossHitNotice] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [completingHabitId, setCompletingHabitId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [celebrationCount, setCelebrationCount] = useState(0);
   const [isRankModalOpen, setIsRankModalOpen] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [levelUpState, setLevelUpState] = useState<{
     visible: boolean;
     newLevel: number;
@@ -72,12 +76,15 @@ export default function DashboardScreen() {
       if (refresh) setIsRefreshing(true);
       try {
         setError(null);
-        const res = await api.getProgress(token);
+        const [res, invRes] = await Promise.all([
+          api.getProgress(token),
+          loadInventoryState(),
+        ]);
         setProgress(res.progress);
+        setInv(invRes);
       } catch (err) {
         handleApiError(err);
       } finally {
-        setIsLoading(false);
         setIsRefreshing(false);
       }
     },
@@ -168,12 +175,25 @@ export default function DashboardScreen() {
     setCelebrationCount((c) => c + 1);
 
     if (nextLevel > progress.currentLevel) {
-      setLevelUpState({ visible: true, newLevel: nextLevel, evolved: nextStage !== prevStage });
+      setLevelUpState({
+        visible: true,
+        newLevel: nextLevel,
+        evolved: nextStage !== prevStage,
+      });
     }
 
     try {
       const result = await api.completeHabit(token, habitId);
       setProgress(result.progress);
+      // Attack active Habitica Boss Quest
+      const bossRes = await attackBoss(35);
+      setInv(bossRes.newState);
+      if (bossRes.bossDefeated) {
+        setBossHitNotice('🎉 BOSS SLAIN! Earned +500 GP Gold & +100 Free Gems!');
+      } else {
+        setBossHitNotice("💥 -35 DMG to The Dread Drag'on! +25 GP Gold!");
+      }
+      setTimeout(() => setBossHitNotice(null), 3500);
     } catch (err) {
       setProgress(previous);
       handleApiError(err);
@@ -182,20 +202,39 @@ export default function DashboardScreen() {
     }
   }
 
+  // Last 7 days ending on Today (Screenshot 4 strip)
+  const weekStrip = useMemo(() => {
+    const today = new Date();
+    const list: { label: string; dayNum: number; isToday: boolean }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      list.push({
+        label: SHORT_DAYS[d.getDay()],
+        dayNum: d.getDate(),
+        isToday: i === 0,
+      });
+    }
+    return list;
+  }, []);
+
   const level = progress?.currentLevel ?? 1;
   const stage = progress?.characterStage ?? 'Beginner';
-  const league = getLeagueRank(level);
   const currentStreak = progress?.currentStreak ?? 0;
-  const longestStreak = progress?.longestStreak ?? 0;
   const totalXp = progress?.totalXp ?? 0;
-
-  // Date header
-  const now = new Date();
-  const dayName = now.toLocaleDateString('en-US', { weekday: 'long' });
-  const dateFmt = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const habits = progress?.habits ?? [];
+  const doneCount = habits.filter((h) => h.completedToday).length;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      {/* Top 3-Item RPG HUD Bar */}
+      <PixelHudBar
+        level={level}
+        currentStreak={currentStreak}
+        totalXp={totalXp}
+        onPressRank={() => setIsRankModalOpen(true)}
+      />
+
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={
@@ -208,51 +247,6 @@ export default function DashboardScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* ── 1. TOP NAV BAR ─────────────────────────── */}
-        <View style={styles.topBar}>
-          {/* Avatar + name + rank */}
-          <Pressable
-            onPress={() => router.push('/(app)/settings')}
-            style={styles.profileRow}
-          >
-            <View style={styles.avatarRing}>
-              <Image
-                source={
-                  selectedAvatar === 'female'
-                    ? require('../../assets/avatars/female_3d.jpg')
-                    : require('../../assets/avatars/male_3d.jpg')
-                }
-                style={styles.avatarImg}
-                resizeMode="cover"
-              />
-            </View>
-            <View style={styles.profileText}>
-              <Text style={styles.profileName} numberOfLines={1}>
-                {user?.fullName ?? 'Adventurer'}
-              </Text>
-              <Pressable
-                onPress={() => setIsRankModalOpen(true)}
-                style={styles.rankRow}
-                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-              >
-                <Text style={[styles.rankLabel, { color: league.accentColor }]}>
-                  {league.crestEmoji} {league.name}
-                </Text>
-                <View style={styles.infoBtn}>
-                  <Text style={styles.infoBtnText}>!</Text>
-                </View>
-              </Pressable>
-            </View>
-          </Pressable>
-
-          {/* Date + settings */}
-          <View style={styles.topRight}>
-            <Text style={styles.dateLabel}>{dayName}</Text>
-            <Text style={styles.dateVal}>{dateFmt}</Text>
-          </View>
-        </View>
-
-        {/* Error banner */}
         {error ? (
           <View style={styles.errorBanner}>
             <Ionicons name="alert-circle" size={16} color={Colors.error} />
@@ -260,71 +254,123 @@ export default function DashboardScreen() {
           </View>
         ) : null}
 
-        {/* ── 2. HERO PANEL ──────────────────────────── */}
-        <LinearGradient
-          colors={['#1C1035', Colors.cardBackground, '#1A1230']}
-          style={styles.heroPanel}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        >
-          <RpgCharacter
+        {/* Horizontal Hero Card */}
+        <View style={styles.sectionPad}>
+          <HabicatHeroCard
             stage={stage}
-            level={level}
-            celebrationTrigger={celebrationCount}
-            currentStreak={currentStreak}
-            totalXp={totalXp}
-          />
-
-          {/* Divider */}
-          <View style={styles.divider} />
-
-          {/* XP + streak progress bars */}
-          <XpProgressBar
-            level={level}
             xpIntoLevel={progress?.xpIntoLevel ?? 0}
             xpForNextLevel={progress?.xpForNextLevel ?? 100}
-            totalXp={totalXp}
-            currentStreak={currentStreak}
-            longestStreak={longestStreak}
+            doneCount={doneCount}
+            totalCount={habits.length}
+            celebrationTrigger={celebrationCount}
           />
-        </LinearGradient>
-
-        {/* ── 3. STREAK QUICK-STATS ROW ──────────────── */}
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statBoxIcon}>🔥</Text>
-            <Text style={styles.statBoxVal}>{currentStreak}</Text>
-            <Text style={styles.statBoxLabel}>STREAK</Text>
-          </View>
-          <View style={[styles.statBox, styles.statBoxMid]}>
-            <Text style={styles.statBoxIcon}>🏆</Text>
-            <Text style={styles.statBoxVal}>{longestStreak}</Text>
-            <Text style={styles.statBoxLabel}>BEST</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statBoxIcon}>⚔️</Text>
-            <Text style={styles.statBoxVal}>Lv.{level}</Text>
-            <Text style={styles.statBoxLabel}>LEVEL</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statBoxIcon}>✨</Text>
-            <Text style={styles.statBoxVal}>{totalXp}</Text>
-            <Text style={styles.statBoxLabel}>XP</Text>
-          </View>
         </View>
 
-        {/* ── 4. QUEST LOG ───────────────────────────── */}
-        <View style={styles.questSection}>
+        {/* 7-Day Week Strip (exact Screenshot 4 layout) */}
+        <View style={styles.weekStrip}>
+          {weekStrip.map((item, idx) => (
+            <View key={idx} style={styles.weekCol}>
+              <Text
+                style={[
+                  styles.weekDayLabel,
+                  item.isToday && styles.weekDayLabelToday,
+                ]}
+              >
+                {item.label}
+              </Text>
+              {item.isToday ? (
+                <View style={styles.todayPill}>
+                  <Text style={styles.todayPillText}>Today</Text>
+                </View>
+              ) : (
+                <View style={styles.dayNumWrap}>
+                  <Text style={styles.dayNumText}>{item.dayNum}</Text>
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+
+        {bossHitNotice ? (
+          <View style={styles.bossNoticeBox}>
+            <Text style={styles.bossNoticeText}>{bossHitNotice}</Text>
+          </View>
+        ) : null}
+
+        {/* Habitica Boss Quest Battle Card */}
+        {inv?.activeBoss ? (
+          <View style={styles.bossBattleCard}>
+            <View style={styles.bossHeaderRow}>
+              <View style={styles.bossEmojiCircle}>
+                <Text style={styles.bossEmoji}>{inv.activeBoss.emoji}</Text>
+              </View>
+              <View style={styles.bossDetails}>
+                <View style={styles.bossNameRow}>
+                  <Text style={styles.bossName}>{inv.activeBoss.name}</Text>
+                  <Text style={styles.bossHpNum}>
+                    {inv.activeBoss.currentHp}/{inv.activeBoss.maxHp} HP
+                  </Text>
+                </View>
+                <Text style={styles.bossSub}>{inv.activeBoss.title}</Text>
+              </View>
+            </View>
+
+            {/* Red Boss Health Bar */}
+            <View style={styles.bossHpTrack}>
+              <View
+                style={[
+                  styles.bossHpFill,
+                  {
+                    width: `${Math.max(
+                      0,
+                      Math.min(
+                        100,
+                        (inv.activeBoss.currentHp / inv.activeBoss.maxHp) * 100
+                      )
+                    )}%`,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.bossBottomRow}>
+              <Text style={styles.bossCombatTip}>
+                ⚔️ Completing habits deals -35 DMG to the boss!
+              </Text>
+              <Text style={styles.bossRewardTip}>
+                Drops: +{inv.activeBoss.rewardGold} GP & +{inv.activeBoss.rewardGems} Gems
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Habit Quest List / Empty Cat State */}
+        <View style={styles.questWrap}>
           <HabitCard
-            habits={progress?.habits ?? []}
+            habits={habits}
             onCreateHabit={handleCreateHabit}
             onUpdateHabit={handleUpdateHabit}
             onDeleteHabit={handleDeleteHabit}
             onCompleteHabit={handleMarkDone}
             completingHabitId={completingHabitId}
+            isAddModalOpen={isAddModalOpen}
+            onCloseAddModal={() => setIsAddModalOpen(false)}
+            onOpenAddModal={() => setIsAddModalOpen(true)}
           />
         </View>
       </ScrollView>
+
+      {/* Bottom-Right Pixel '+' Floating Action Button */}
+      <Pressable
+        onPress={() => setIsAddModalOpen(true)}
+        style={({ pressed }) => [
+          styles.fab,
+          pressed && { transform: [{ translateY: 2 }], opacity: 0.9 },
+        ]}
+        accessibilityLabel="Add new habit"
+      >
+        <Ionicons name="add" size={28} color="#FFFFFF" />
+      </Pressable>
 
       <LevelUpBanner
         visible={levelUpState.visible}
@@ -343,82 +389,18 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Colors.background },
-  scroll: {
-    paddingBottom: 24,
-    gap: Spacing.sm,
-  },
-
-  // Top bar
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
-    paddingBottom: 4,
-  },
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+  screen: {
     flex: 1,
+    backgroundColor: Colors.background,
   },
-  avatarRing: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-    overflow: 'hidden',
-    backgroundColor: Colors.deepViolet,
+  scroll: {
+    flexGrow: 1,
+    paddingBottom: 92,
   },
-  avatarImg: { width: '100%', height: '100%' },
-  profileText: { flex: 1 },
-  profileName: {
-    color: Colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  rankRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 1,
-  },
-  rankLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  infoBtn: {
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    backgroundColor: Colors.warning,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  infoBtnText: {
-    color: Colors.background,
-    fontSize: 10,
-    fontWeight: '900',
-  },
-  topRight: {
-    alignItems: 'flex-end',
-  },
-  dateLabel: {
-    color: Colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  dateVal: {
-    color: Colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '800',
+  sectionPad: {
+    paddingHorizontal: Spacing.md,
   },
 
-  // Error
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -429,58 +411,178 @@ const styles = StyleSheet.create({
     borderRadius: Radii.sm,
     padding: 10,
     marginHorizontal: Spacing.md,
+    marginBottom: 10,
   },
-  errorBannerText: { color: Colors.error, fontSize: 12, flex: 1 },
-
-  // Hero panel
-  heroPanel: {
-    marginHorizontal: Spacing.md,
-    borderRadius: Radii.xl,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    padding: Spacing.md,
-    paddingTop: Spacing.lg,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.border,
-    marginVertical: Spacing.md,
+  errorBannerText: {
+    color: Colors.error,
+    fontSize: 12,
+    flex: 1,
   },
 
-  // Stats row
-  statsRow: {
+  // 7-day strip
+  weekStrip: {
     flexDirection: 'row',
-    marginHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.md,
+    marginTop: 18,
+    marginBottom: 16,
+  },
+  weekCol: {
+    flex: 1,
+    alignItems: 'center',
     gap: 6,
   },
-  statBox: {
-    flex: 1,
-    backgroundColor: Colors.cardBackground,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.sm,
-    paddingVertical: 10,
-    alignItems: 'center',
-    gap: 2,
+  weekDayLabel: {
+    color: Colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
   },
-  statBoxMid: {
-    borderColor: Colors.goldSoft,
-  },
-  statBoxIcon: { fontSize: 16 },
-  statBoxVal: {
+  weekDayLabelToday: {
     color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
   },
-  statBoxLabel: {
-    color: Colors.textMuted,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+  dayNumWrap: {
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayNumText: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 14,
+  },
+  todayPill: {
+    backgroundColor: Colors.primary,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayPillText: {
+    color: '#FFFFFF',
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
   },
 
-  // Quest section
-  questSection: {
+  // Quest wrap
+  questWrap: {
+    flex: 1,
+    paddingHorizontal: Spacing.md,
+  },
+
+  // Habitica Boss Quest styles
+  bossNoticeBox: {
+    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    borderRadius: Radii.sm,
+    padding: 8,
     marginHorizontal: Spacing.md,
+    marginBottom: 10,
+    alignItems: 'center',
+  },
+  bossNoticeText: {
+    color: '#FCA5A5',
+    fontFamily: Fonts.pixel,
+    fontSize: 11,
+  },
+  bossBattleCard: {
+    backgroundColor: '#1E1B2B',
+    borderRadius: Radii.md,
+    borderWidth: 1.5,
+    borderColor: '#EF4444',
+    padding: 12,
+    marginHorizontal: Spacing.md,
+    marginBottom: 14,
+    gap: 8,
+  },
+  bossHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  bossEmojiCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+  },
+  bossEmoji: {
+    fontSize: 24,
+  },
+  bossDetails: {
+    flex: 1,
+  },
+  bossNameRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bossName: {
+    color: '#F87171',
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
+  },
+  bossHpNum: {
+    color: '#FCA5A5',
+    fontFamily: Fonts.pixelHud,
+    fontSize: 11,
+  },
+  bossSub: {
+    color: Colors.textSecondary,
+    fontSize: 10,
+    marginTop: 1,
+  },
+  bossHpTrack: {
+    height: 8,
+    backgroundColor: '#12101A',
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  bossHpFill: {
+    height: '100%',
+    backgroundColor: '#EF4444',
+    borderRadius: 4,
+  },
+  bossBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bossCombatTip: {
+    color: Colors.textMuted,
+    fontSize: 10,
+  },
+  bossRewardTip: {
+    color: '#FBBF24',
+    fontFamily: Fonts.pixel,
+    fontSize: 9,
+  },
+
+  // Pixel FAB '+'
+  fab: {
+    position: 'absolute',
+    right: 18,
+    bottom: 18,
+    width: 52,
+    height: 52,
+    borderRadius: 10,
+    backgroundColor: Colors.primary,
+    borderBottomWidth: 4,
+    borderBottomColor: Colors.deepViolet,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 10,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
   },
 });

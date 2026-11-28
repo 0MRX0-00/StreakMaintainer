@@ -320,7 +320,8 @@ const styles = StyleSheet.create({
   },
   avatarImage: {
     width: '100%',
-    height: '100%',
+    height: '160%',
+    top: '-10%',
   },
   levelBadge: {
     position: 'absolute',

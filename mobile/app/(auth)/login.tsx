@@ -1,10 +1,8 @@
-// Login screen — dark RPG world-entry gate aesthetic
+// Login screen — Habicat dark pixel-art RPG world entry
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -19,7 +17,9 @@ import {
   LoadingState,
   LoginLoadingOverlay,
 } from '../../components/LoginLoadingOverlay';
-import { Colors, Radii, Spacing } from '../../components/Theme';
+import { PixelHeroSprite } from '../../components/PixelHeroSprite';
+import { PixelCrownIcon, PixelGemIcon, PixelHeartIcon } from '../../components/PixelIcons';
+import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
 import { useAuth } from '../../services/authContext';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -73,43 +73,46 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* ── HERO BRAND HEADER ── */}
+          {/* Pixel Hero Header */}
           <View style={styles.brandArea}>
-            {/* Glow behind avatar */}
-            <View style={styles.heroBgGlow} />
-
-            {/* Character avatar */}
-            <View style={styles.heroAvatarRing}>
-              <Image
-                source={require('../../assets/avatars/male_3d.jpg')}
-                style={styles.heroAvatarImg}
-                resizeMode="cover"
-              />
+            <View style={styles.hudBadges}>
+              <View style={styles.hudBadge}>
+                <PixelCrownIcon size={15} />
+                <Text style={styles.hudBadgeText}>Levels</Text>
+              </View>
+              <View style={styles.hudBadge}>
+                <PixelHeartIcon size={14} />
+                <Text style={styles.hudBadgeText}>Streaks</Text>
+              </View>
+              <View style={styles.hudBadge}>
+                <PixelGemIcon size={14} />
+                <Text style={styles.hudBadgeText}>XP</Text>
+              </View>
             </View>
 
-            <Text style={styles.appName}>⚔️ StreakUp</Text>
-            <Text style={styles.appTagline}>Build habits. Level up your hero.</Text>
-
-            {/* Stat chips */}
-            <View style={styles.chipRow}>
-              <View style={styles.chip}><Text style={styles.chipText}>🔥 Streaks</Text></View>
-              <View style={styles.chip}><Text style={styles.chipText}>✨ XP & Levels</Text></View>
-              <View style={styles.chip}><Text style={styles.chipText}>🛡️ RPG Hero</Text></View>
+            <View style={styles.heroFrame}>
+              <PixelHeroSprite gender="male" stage="Warrior" size={82} />
+              <PixelHeroSprite gender="female" stage="Warrior" size={82} />
             </View>
+
+            <Text style={styles.appName}>StreakUp</Text>
+            <Text style={styles.appTagline}>
+              Build daily habits & evolve your pixel hero
+            </Text>
           </View>
 
-          {/* ── FORM CARD ── */}
+          {/* Form Card */}
           <View style={styles.formCard}>
-            <Text style={styles.cardTitle}>Enter the Realm</Text>
-            <Text style={styles.cardSub}>Sign in to continue your adventure</Text>
+            <Text style={styles.cardTitle}>Sign In</Text>
 
-            {/* Email */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>📧 Email Address</Text>
-              <View style={[
-                styles.inputWrap,
-                focusedField === 'email' && styles.inputWrapFocused,
-              ]}>
+              <Text style={styles.fieldLabel}>Email Address</Text>
+              <View
+                style={[
+                  styles.inputWrap,
+                  focusedField === 'email' && styles.inputWrapFocused,
+                ]}
+              >
                 <TextInput
                   style={styles.input}
                   value={email}
@@ -125,18 +128,19 @@ export default function LoginScreen() {
               </View>
             </View>
 
-            {/* Password */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>🔑 Password</Text>
-              <View style={[
-                styles.inputWrap,
-                focusedField === 'password' && styles.inputWrapFocused,
-              ]}>
+              <Text style={styles.fieldLabel}>Password</Text>
+              <View
+                style={[
+                  styles.inputWrap,
+                  focusedField === 'password' && styles.inputWrapFocused,
+                ]}
+              >
                 <TextInput
-                  style={[styles.input, styles.inputFlex]}
+                  style={styles.input}
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="Your secret passphrase"
+                  placeholder="Enter password"
                   placeholderTextColor={Colors.textMuted}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
@@ -151,14 +155,13 @@ export default function LoginScreen() {
                 >
                   <Ionicons
                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
+                    size={19}
                     color={Colors.textSecondary}
                   />
                 </Pressable>
               </View>
             </View>
 
-            {/* Forgot */}
             <View style={styles.forgotRow}>
               <Link href="/(auth)/forgot-password" asChild>
                 <Pressable>
@@ -167,7 +170,6 @@ export default function LoginScreen() {
               </Link>
             </View>
 
-            {/* Error */}
             {error ? (
               <View style={styles.errorBox}>
                 <Ionicons name="alert-circle" size={15} color={Colors.error} />
@@ -175,32 +177,23 @@ export default function LoginScreen() {
               </View>
             ) : null}
 
-            {/* Login button */}
             <Pressable
               onPress={handleLogin}
               disabled={isSubmitting}
               style={({ pressed }) => [
-                styles.loginBtnWrap,
-                pressed && { opacity: 0.88 },
+                styles.loginBtn,
+                pressed && { opacity: 0.9, transform: [{ translateY: 1 }] },
                 isSubmitting && { opacity: 0.55 },
               ]}
             >
-              <LinearGradient
-                colors={[Colors.accentViolet, Colors.primary, '#A78BFA']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.loginBtn}
-              >
-                <Text style={styles.loginBtnText}>⚔️ Enter the Realm</Text>
-              </LinearGradient>
+              <Text style={styles.loginBtnText}>Enter Realm</Text>
             </Pressable>
 
-            {/* Register link */}
             <View style={styles.registerRow}>
               <Text style={styles.registerText}>New adventurer? </Text>
               <Link href="/(auth)/register" asChild>
                 <Pressable>
-                  <Text style={styles.registerLink}>Create Account →</Text>
+                  <Text style={styles.registerLink}>Create Hero →</Text>
                 </Pressable>
               </Link>
             </View>
@@ -221,124 +214,94 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
 
-  // Brand area
   brandArea: {
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
-  heroBgGlow: {
-    position: 'absolute',
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: 'rgba(139,92,246,0.12)',
-    top: -20,
+  hudBadges: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  heroAvatarRing: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    borderWidth: 3,
-    borderColor: Colors.primary,
-    overflow: 'hidden',
+  hudBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: Colors.cardBackground,
-    elevation: 12,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
   },
-  heroAvatarImg: { width: '100%', height: '100%' },
+  hudBadgeText: {
+    color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
+    fontSize: 11,
+  },
+  heroFrame: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+    marginTop: 4,
+  },
   appName: {
     color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
     fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: 0.5,
   },
   appTagline: {
     color: Colors.textSecondary,
     fontSize: 13,
   },
-  chipRow: {
-    flexDirection: 'row',
-    gap: 6,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-  },
-  chip: {
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.full,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  chipText: {
-    color: Colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
 
-  // Form card
   formCard: {
     backgroundColor: Colors.cardBackground,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radii.xl,
+    borderRadius: Radii.lg,
     padding: Spacing.lg,
-    gap: Spacing.sm,
+    gap: 12,
   },
   cardTitle: {
     color: Colors.textPrimary,
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  cardSub: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    marginBottom: 4,
+    fontFamily: Fonts.pixel,
+    fontSize: 19,
   },
 
-  // Fields
   fieldGroup: { gap: 5 },
   fieldLabel: {
     color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
     fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
   },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.secondaryBackground,
+    backgroundColor: Colors.background,
     borderWidth: 1.5,
     borderColor: Colors.border,
     borderRadius: Radii.sm,
-    overflow: 'hidden',
   },
   inputWrapFocused: {
     borderColor: Colors.primary,
-    backgroundColor: Colors.questBg,
   },
   input: {
     flex: 1,
     paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingVertical: 12,
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: 14,
   },
-  inputFlex: { flex: 1 },
-  eyeBtn: { paddingHorizontal: 12, paddingVertical: 10 },
+  eyeBtn: { paddingHorizontal: 12 },
 
-  // Forgot
-  forgotRow: { alignItems: 'flex-end', marginTop: -4 },
+  forgotRow: { alignItems: 'flex-end' },
   forgotLink: {
     color: Colors.lightViolet,
+    fontFamily: Fonts.pixel,
     fontSize: 12,
-    fontWeight: '600',
   },
 
-  // Error
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -349,28 +312,32 @@ const styles = StyleSheet.create({
     borderRadius: Radii.sm,
     padding: 10,
   },
-  errorText: { color: Colors.error, fontSize: 13, flex: 1 },
+  errorText: { color: Colors.error, fontSize: 12, flex: 1 },
 
-  // Login button
-  loginBtnWrap: { borderRadius: Radii.md, overflow: 'hidden', marginTop: 4 },
   loginBtn: {
-    paddingVertical: 15,
+    backgroundColor: Colors.primary,
+    borderBottomWidth: 4,
+    borderBottomColor: Colors.deepViolet,
+    borderRadius: Radii.sm,
+    paddingVertical: 14,
     alignItems: 'center',
-    justifyContent: 'center',
+    marginTop: 2,
   },
   loginBtnText: {
     color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
     fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 0.5,
   },
 
-  // Register
   registerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     marginTop: 4,
   },
   registerText: { color: Colors.textSecondary, fontSize: 13 },
-  registerLink: { color: Colors.lightViolet, fontSize: 13, fontWeight: '700' },
+  registerLink: {
+    color: Colors.lightViolet,
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
+  },
 });

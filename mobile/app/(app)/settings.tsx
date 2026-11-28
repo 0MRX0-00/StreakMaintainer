@@ -1,21 +1,28 @@
-// Settings screen — RPG profile & quest preferences
+// Settings Screen — Exact Habicat Screenshots 7 & 10 Layout
+// '< Settings' header -> Lifetime VIP Banner with Pixel Cat -> Account -> Features (Pro Unlocked) -> Customize Toggles -> Reminders -> About Developer
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, Radii, Spacing } from '../../components/Theme';
+import { PixelHeroSprite } from '../../components/PixelHeroSprite';
+import { PixelCatPeekIcon } from '../../components/PixelIcons';
+import { PixelToggle } from '../../components/PixelToggle';
+import { RankInfoModal } from '../../components/RankInfoModal';
+import { getLeagueRank } from '../../components/RankSystem';
+import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
 import { api } from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
 import {
@@ -30,27 +37,37 @@ function formatTime(hour: number, minute: number): string {
   return `${String(h12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${period}`;
 }
 
-const AVATAR_OPTIONS: { key: AvatarGender; name: string; role: string; img: ReturnType<typeof require>; color: string }[] = [
-  { key: 'male', name: 'Martial Artist', role: 'Striker · STR', img: require('../../assets/avatars/male_3d.jpg'), color: Colors.primary },
-  { key: 'female', name: 'Urban Mystic', role: 'Ronin · INT', img: require('../../assets/avatars/female_3d.jpg'), color: '#A78BFA' },
-];
-
 export default function SettingsScreen() {
   const { user, token, selectedAvatar, setAvatar, updateReminder, deleteAccount, logout } = useAuth();
   const router = useRouter();
 
+  // Reminder State
   const [enabled, setEnabled] = useState(user?.reminderEnabled ?? false);
   const [hour, setHour] = useState(user?.reminderHour ?? 20);
   const [minute, setMinute] = useState(user?.reminderMinute ?? 0);
+  const [heroLevel, setHeroLevel] = useState(1);
   const [isSavingReminder, setIsSavingReminder] = useState(false);
   const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
   const [reminderError, setReminderError] = useState<string | null>(null);
   const [isTestingNotification, setIsTestingNotification] = useState(false);
   const [testFeedback, setTestFeedback] = useState<string | null>(null);
+
+  // Habicat Customization Toggles (Screenshot 7 & 10)
+  const [pixelFont, setPixelFont] = useState(true);
+  const [audioEnabled, setAudioEnabled] = useState(true);
+  const [hapticEnabled, setHapticEnabled] = useState(true);
+  const [launchAnim, setLaunchAnim] = useState(true);
+  const [survivalModePro, setSurvivalModePro] = useState(true);
+  const [widgetPro, setWidgetPro] = useState(true);
+  const [startDayOfWeek, setStartDayOfWeek] = useState<'Monday' | 'Sunday'>('Monday');
+
+  // Modals
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isRankModalOpen, setIsRankModalOpen] = useState(false);
+  const [isCharModalOpen, setIsCharModalOpen] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -60,461 +77,757 @@ export default function SettingsScreen() {
     }
   }, [user]);
 
-  function adjustHour(d: number) { setHour((h) => (h + d + 24) % 24); }
-  function adjustMinute(d: number) { setMinute((m) => (m + d + 60) % 60); }
+  useEffect(() => {
+    if (!token) return;
+    api
+      .getProgress(token)
+      .then((res) => setHeroLevel(res.progress.currentLevel))
+      .catch(() => {});
+  }, [token]);
+
+  function adjustHour(d: number) {
+    setHour((h) => (h + d + 24) % 24);
+  }
+  function adjustMinute(d: number) {
+    setMinute((m) => (m + d + 60) % 60);
+  }
 
   async function handleSaveReminder(nextEnabled = enabled) {
     setIsSavingReminder(true);
     setReminderFeedback(null);
     setReminderError(null);
     try {
-      await updateReminder({ reminderEnabled: nextEnabled, reminderHour: hour, reminderMinute: minute });
+      await updateReminder({
+        reminderEnabled: nextEnabled,
+        reminderHour: hour,
+        reminderMinute: minute,
+      });
       let habits: Array<{ id: string; name: string; completedToday: boolean }> = [];
       if (token) {
         const res = await api.getProgress(token);
         habits = res.progress.habits;
       }
-      const ok = await syncDailyReminder({ enabled: nextEnabled, hour, minute, habits });
+      const ok = await syncDailyReminder({
+        enabled: nextEnabled,
+        hour,
+        minute,
+        habits,
+      });
       if (nextEnabled && !ok) {
-        setReminderError('Notification permission not granted. Enable in device settings.');
+        setReminderError('Notification permission denied. Enable in Android Settings.');
       } else {
-        setReminderFeedback(nextEnabled ? `✅ Reminder set for ${formatTime(hour, minute)}` : '🔕 Reminders disabled.');
+        setReminderFeedback(
+          nextEnabled
+            ? `Daily reminder set for ${formatTime(hour, minute)}.`
+            : 'Daily reminder disabled.'
+        );
       }
     } catch (err) {
-      setReminderError(err instanceof Error ? err.message : 'Failed to save reminder');
+      setReminderError(err instanceof Error ? err.message : 'Unable to save reminder.');
     } finally {
       setIsSavingReminder(false);
     }
   }
 
+  async function handleToggle(val: boolean) {
+    setEnabled(val);
+    await handleSaveReminder(val);
+  }
+
   async function handleTestNotification() {
     setIsTestingNotification(true);
     setTestFeedback(null);
-    setReminderError(null);
     try {
       const ok = await sendTestNotification(3);
-      if (!ok) {
-        setReminderError('Notification permission not granted.');
-      } else {
-        setTestFeedback('🔔 Test alert in 3s — lock screen or exit app now!');
-      }
-    } catch {
-      setReminderError('Could not schedule test notification.');
+      setTestFeedback(
+        ok
+          ? 'Notification dispatched! Exit the app to see it pop up in 3 seconds.'
+          : 'Could not send notification. Please enable notifications in Android Settings.'
+      );
+    } catch (err) {
+      setTestFeedback(err instanceof Error ? err.message : 'Test failed.');
     } finally {
       setIsTestingNotification(false);
     }
   }
 
+  function handleLogout() {
+    Alert.alert('Log Out', 'Are you sure you want to log out of your hero account?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log Out', style: 'destructive', onPress: () => void logout() },
+    ]);
+  }
+
   async function handleConfirmDelete() {
-    if (!deletePassword) { setDeleteError('Enter your password to confirm.'); return; }
-    setDeleteError(null);
+    if (!deletePassword) {
+      setDeleteError('Please enter your password.');
+      return;
+    }
     setIsDeleting(true);
+    setDeleteError(null);
     try {
       await deleteAccount(deletePassword);
       setIsDeleteModalOpen(false);
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : 'Unable to delete account');
+      setDeleteError(err instanceof Error ? err.message : 'Unable to delete account.');
     } finally {
       setIsDeleting(false);
     }
   }
 
+  const league = getLeagueRank(heroLevel);
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      {/* Top Header with Back button */}
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
+        >
+          <Ionicons name="chevron-back" size={24} color={Colors.textPrimary} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Settings</Text>
+        <View style={{ width: 32 }} />
+      </View>
+
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Page header */}
-        <View style={styles.pageHeader}>
-          <Text style={styles.pageTitle}>⚙️ Hero Profile</Text>
-          <Text style={styles.pageSub}>Manage your account & preferences</Text>
+        {/* Purple VIP Promo Banner with Pixel Cat (Screenshot 7) */}
+        <LinearGradient
+          colors={['#8B5CF6', '#6D28D9']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroBanner}
+        >
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={styles.bannerTitle}>
+              👑 Lifetime VIP Version Active!
+            </Text>
+            <Text style={styles.bannerSub}>
+              Unlimited habits, achievements, more accessories...{'\n'}
+              100% Free Lifetime VIP Access Unlocked!
+            </Text>
+          </View>
+          <View style={styles.bannerCat}>
+            <PixelCatPeekIcon size={58} />
+          </View>
+        </LinearGradient>
+
+        {/* Account Section (Screenshot 7) */}
+        <View style={styles.groupCard}>
+          <Pressable
+            onPress={handleLogout}
+            style={[styles.listRow, styles.rowBorder]}
+          >
+            <Ionicons name="person-circle-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Manage Account</Text>
+            <Text style={styles.rowActionPurple}>
+              {user ? 'Log Out' : 'Log In'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setIsCharModalOpen(true)}
+            style={[styles.listRow, styles.rowBorder]}
+          >
+            <Ionicons name="body-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Character & Nickname</Text>
+            <Text style={styles.rowActionPurple}>Edit</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              Alert.alert('Share Achievement', 'Achievement copied to clipboard! Share your streak with friends.');
+            }}
+            style={styles.listRow}
+          >
+            <Ionicons name="share-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Share Achievement</Text>
+            <Text style={styles.rowActionPurple}>Share</Text>
+          </Pressable>
         </View>
 
-        {/* ── PROFILE CARD ── */}
-        <View style={styles.card}>
-          <View style={styles.profileRow}>
-            <View style={styles.bigAvatarRing}>
-              <Image
-                source={selectedAvatar === 'female'
-                  ? require('../../assets/avatars/female_3d.jpg')
-                  : require('../../assets/avatars/male_3d.jpg')}
-                style={styles.bigAvatarImg}
-                resizeMode="cover"
-              />
-            </View>
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>{user?.fullName ?? 'Adventurer'}</Text>
-              <Text style={styles.profileEmail}>{user?.email ?? ''}</Text>
-              <View style={styles.heroBadge}>
-                <Text style={styles.heroBadgeText}>
-                  {selectedAvatar === 'female' ? '🌙 Urban Mystic' : '⚔️ Martial Artist'}
-                </Text>
+        {/* Features Section (Screenshot 7 — Pro Unlocked Free!) */}
+        <Text style={styles.sectionLabel}>Features</Text>
+        <View style={styles.groupCard}>
+          <View style={[styles.listRow, styles.rowBorder]}>
+            <Ionicons name="happy-outline" size={20} color={Colors.textPrimary} />
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.rowLabel}>Survival Mode</Text>
+              <View style={styles.proBadge}>
+                <Text style={styles.proBadgeText}>Pro</Text>
               </View>
             </View>
+            <Text style={styles.rowActionMuted}>
+              {survivalModePro ? 'Enabled ✓' : 'Disabled'}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
           </View>
-        </View>
 
-        {/* ── HERO SELECTION ── */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>🛡️ Hero Character</Text>
-          <Text style={styles.sectionSub}>Select your active quest avatar</Text>
-
-          <View style={styles.avatarRow}>
-            {AVATAR_OPTIONS.map((av) => {
-              const active = selectedAvatar === av.key;
-              return (
-                <Pressable
-                  key={av.key}
-                  onPress={() => void setAvatar(av.key)}
-                  style={({ pressed }) => [
-                    styles.avatarCard,
-                    active && { borderColor: av.color, backgroundColor: av.color + '18' },
-                    pressed && { opacity: 0.82 },
-                  ]}
-                >
-                  <View style={[styles.avatarThumbWrap, active && { borderColor: av.color }]}>
-                    <Image source={av.img} style={styles.avatarThumb} resizeMode="cover" />
-                    {active && (
-                      <View style={[styles.checkBadge, { backgroundColor: av.color }]}>
-                        <Ionicons name="checkmark-sharp" size={12} color="#FFF" />
-                      </View>
-                    )}
-                  </View>
-                  <Text style={[styles.avatarName, active && { color: av.color }]}>{av.name}</Text>
-                  <Text style={styles.avatarRole}>{av.role}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* ── DAILY REMINDER ── */}
-        <View style={styles.card}>
-          <View style={styles.rowBetween}>
-            <View style={styles.flex1}>
-              <Text style={styles.sectionTitle}>🔔 Daily Quest Reminder</Text>
-              <Text style={styles.sectionSub}>Local notification to complete your habit</Text>
+          <View style={styles.listRow}>
+            <Ionicons name="grid-outline" size={20} color={Colors.textPrimary} />
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.rowLabel}>Widget</Text>
+              <View style={styles.proBadge}>
+                <Text style={styles.proBadgeText}>Pro</Text>
+              </View>
             </View>
-            <Switch
-              value={enabled}
-              onValueChange={(val) => { setEnabled(val); if (!val) void handleSaveReminder(false); }}
-              trackColor={{ false: Colors.mutedSurface, true: Colors.deepViolet }}
-              thumbColor={enabled ? Colors.primary : Colors.textMuted}
+            <Text style={styles.rowActionMuted}>
+              {widgetPro ? 'Active ✓' : 'Setup'}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+          </View>
+        </View>
+
+        {/* Customize Section (Screenshot 7 & 10) */}
+        <Text style={styles.sectionLabel}>Customize</Text>
+        <View style={styles.groupCard}>
+          {/* Pixel Font Toggle */}
+          <View style={[styles.listRow, styles.rowBorder]}>
+            <Ionicons name="text-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Pixel Font</Text>
+            <PixelToggle
+              value={pixelFont}
+              onValueChange={setPixelFont}
             />
           </View>
 
-          {enabled && (
-            <View style={styles.timeArea}>
-              <Text style={styles.timePreview}>{formatTime(hour, minute)}</Text>
+          {/* Audio Toggle */}
+          <View style={[styles.listRow, styles.rowBorder]}>
+            <Ionicons name="musical-notes-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Audio</Text>
+            <PixelToggle
+              value={audioEnabled}
+              onValueChange={setAudioEnabled}
+            />
+          </View>
 
-              <View style={styles.stepperRow}>
-                {/* Hour stepper */}
-                <View style={styles.stepperGroup}>
-                  <Text style={styles.stepperLabel}>Hour</Text>
-                  <View style={styles.stepperBtns}>
-                    <Pressable style={styles.stepBtn} onPress={() => adjustHour(-1)}>
-                      <Ionicons name="remove" size={18} color={Colors.textPrimary} />
-                    </Pressable>
-                    <Text style={styles.stepperVal}>{String(hour).padStart(2, '0')}</Text>
-                    <Pressable style={styles.stepBtn} onPress={() => adjustHour(1)}>
-                      <Ionicons name="add" size={18} color={Colors.textPrimary} />
-                    </Pressable>
-                  </View>
-                </View>
+          {/* Haptic Toggle */}
+          <View style={[styles.listRow, styles.rowBorder]}>
+            <Ionicons name="phone-portrait-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Haptic</Text>
+            <PixelToggle
+              value={hapticEnabled}
+              onValueChange={setHapticEnabled}
+            />
+          </View>
 
-                <Text style={styles.colon}>:</Text>
+          {/* Launch Animation Toggle */}
+          <View style={[styles.listRow, styles.rowBorder]}>
+            <Ionicons name="power-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Launch Animation</Text>
+            <PixelToggle
+              value={launchAnim}
+              onValueChange={setLaunchAnim}
+            />
+          </View>
 
-                {/* Minute stepper */}
-                <View style={styles.stepperGroup}>
-                  <Text style={styles.stepperLabel}>Minute</Text>
-                  <View style={styles.stepperBtns}>
-                    <Pressable style={styles.stepBtn} onPress={() => adjustMinute(-5)}>
-                      <Ionicons name="remove" size={18} color={Colors.textPrimary} />
-                    </Pressable>
-                    <Text style={styles.stepperVal}>{String(minute).padStart(2, '0')}</Text>
-                    <Pressable style={styles.stepBtn} onPress={() => adjustMinute(5)}>
-                      <Ionicons name="add" size={18} color={Colors.textPrimary} />
-                    </Pressable>
-                  </View>
-                </View>
-              </View>
+          {/* Theme */}
+          <Pressable
+            onPress={() => Alert.alert('Theme', 'Dark Violet Pixel Theme active.')}
+            style={[styles.listRow, styles.rowBorder]}
+          >
+            <Ionicons name="moon-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Theme</Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+          </Pressable>
 
-              <Pressable
-                style={[styles.saveReminderBtn, isSavingReminder && { opacity: 0.6 }]}
-                onPress={() => void handleSaveReminder(true)}
-                disabled={isSavingReminder}
-              >
-                {isSavingReminder ? (
-                  <ActivityIndicator color={Colors.textPrimary} size="small" />
-                ) : (
-                  <Text style={styles.saveReminderText}>💾 Save Reminder Time</Text>
-                )}
+          {/* Start Day of Week */}
+          <Pressable
+            onPress={() => {
+              setStartDayOfWeek((prev) => (prev === 'Monday' ? 'Sunday' : 'Monday'));
+            }}
+            style={styles.listRow}
+          >
+            <Ionicons name="calendar-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Start Day of Week</Text>
+            <Text style={styles.rowActionMuted}>{startDayOfWeek}</Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+          </Pressable>
+        </View>
+
+        {/* Reminders / Push Notifications Section */}
+        <Text style={styles.sectionLabel}>Reminders</Text>
+        <View style={styles.groupCard}>
+          <View style={[styles.listRow, styles.rowBorder]}>
+            <Ionicons name="notifications-outline" size={19} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Daily Reminder</Text>
+            <PixelToggle
+              value={enabled}
+              onValueChange={(v) => void handleToggle(v)}
+              disabled={isSavingReminder}
+            />
+          </View>
+
+          <View style={[styles.listRow, styles.rowBorder]}>
+            <Ionicons name="time-outline" size={19} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Reminder Time</Text>
+            <View style={styles.stepperWrap}>
+              <Pressable onPress={() => adjustHour(-1)} style={styles.stepBtn}>
+                <Ionicons name="remove" size={13} color={Colors.textPrimary} />
               </Pressable>
-
-              <Pressable
-                style={[styles.testBtn, isTestingNotification && { opacity: 0.6 }]}
-                onPress={handleTestNotification}
-                disabled={isTestingNotification}
-              >
-                {isTestingNotification ? (
-                  <ActivityIndicator color={Colors.lightViolet} size="small" />
-                ) : (
-                  <>
-                    <Ionicons name="notifications-outline" size={16} color={Colors.lightViolet} />
-                    <Text style={styles.testBtnText}>Send Test (3s)</Text>
-                  </>
-                )}
+              <Text style={styles.timeVal}>{formatTime(hour, minute)}</Text>
+              <Pressable onPress={() => adjustHour(1)} style={styles.stepBtn}>
+                <Ionicons name="add" size={13} color={Colors.textPrimary} />
+              </Pressable>
+              <Pressable onPress={() => adjustMinute(15)} style={styles.minBtn}>
+                <Text style={styles.minBtnText}>+15m</Text>
               </Pressable>
             </View>
-          )}
-
-          {reminderFeedback ? <Text style={styles.successText}>{reminderFeedback}</Text> : null}
-          {testFeedback ? <Text style={styles.successText}>{testFeedback}</Text> : null}
-          {reminderError ? <Text style={styles.errorText}>{reminderError}</Text> : null}
-        </View>
-
-        {/* ── SECURITY ── */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>🔐 Security</Text>
-
-          <Pressable style={styles.actionRow} onPress={() => router.push('/(auth)/forgot-password')}>
-            <Ionicons name="key-outline" size={18} color={Colors.lightViolet} />
-            <Text style={styles.actionText}>Reset Password</Text>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
-          </Pressable>
-
-          <View style={styles.divider} />
-
-          <Pressable style={styles.actionRow} onPress={() => void logout()}>
-            <Ionicons name="log-out-outline" size={18} color={Colors.warning} />
-            <Text style={[styles.actionText, { color: Colors.warning }]}>Logout</Text>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.chevron} />
-          </Pressable>
-
-          <View style={styles.divider} />
+          </View>
 
           <Pressable
-            style={styles.actionRow}
-            onPress={() => { setDeletePassword(''); setDeleteError(null); setIsDeleteModalOpen(true); }}
+            onPress={() => void handleSaveReminder(enabled)}
+            disabled={isSavingReminder}
+            style={[styles.listRow, styles.rowBorder]}
           >
-            <Ionicons name="trash-outline" size={18} color={Colors.error} />
-            <Text style={[styles.actionText, { color: Colors.error }]}>Delete Account</Text>
-            <Ionicons name="chevron-forward" size={16} color={Colors.error} style={styles.chevron} />
+            <Ionicons name="checkmark-circle-outline" size={19} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Save Schedule</Text>
+            {isSavingReminder ? (
+              <ActivityIndicator size="small" color={Colors.primary} />
+            ) : (
+              <Text style={styles.rowActionPurple}>Save</Text>
+            )}
+          </Pressable>
+
+          <Pressable
+            onPress={() => void handleTestNotification()}
+            disabled={isTestingNotification}
+            style={styles.listRow}
+          >
+            <Ionicons name="paper-plane-outline" size={19} color={Colors.primary} />
+            <Text style={[styles.rowLabel, { flex: 1, color: Colors.primary }]}>
+              Push Test Notification Now
+            </Text>
+            {isTestingNotification ? (
+              <ActivityIndicator size="small" color={Colors.primary} />
+            ) : (
+              <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
+            )}
           </Pressable>
         </View>
+
+        {reminderError ? <Text style={styles.errMsg}>{reminderError}</Text> : null}
+        {reminderFeedback ? <Text style={styles.okMsg}>{reminderFeedback}</Text> : null}
+        {testFeedback ? <Text style={styles.okMsg}>{testFeedback}</Text> : null}
+
+        {/* About the Developer Section (Screenshot 10) */}
+        <Text style={styles.sectionLabel}>About the Developer</Text>
+        <View style={styles.groupCard}>
+          <Pressable
+            onPress={() => Alert.alert('Rate App', 'Thank you for your rating and support!')}
+            style={[styles.listRow, styles.rowBorder]}
+          >
+            <Ionicons name="thumbs-up-outline" size={20} color={Colors.textPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Rate App</Text>
+              <Text style={styles.rowSub}>I value every comment and suggestion!</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => Alert.alert('Feedback', 'Send suggestions to: support@streakup.app')}
+            style={[styles.listRow, styles.rowBorder]}
+          >
+            <Ionicons name="mail-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Submit Feedback</Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              setDeletePassword('');
+              setDeleteError(null);
+              setIsDeleteModalOpen(true);
+            }}
+            style={styles.listRow}
+          >
+            <Ionicons name="trash-outline" size={19} color={Colors.error} />
+            <Text style={[styles.rowLabel, { flex: 1, color: Colors.error }]}>
+              Delete Account
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.error} />
+          </Pressable>
+        </View>
+
+        {/* Footer (Screenshot 10) */}
+        <Text style={styles.versionFooter}>Habicat v2.4.3 · StreakUp VIP Edition</Text>
       </ScrollView>
 
-      {/* Delete confirmation modal */}
-      <Modal visible={isDeleteModalOpen} transparent animationType="fade" onRequestClose={() => setIsDeleteModalOpen(false)}>
+      {/* Character Switcher Modal */}
+      <Modal
+        visible={isCharModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsCharModalOpen(false)}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>⚠️ Delete Account?</Text>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.modalTitle}>Choose Avatar Sprite</Text>
+              <Pressable onPress={() => setIsCharModalOpen(false)}>
+                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+              </Pressable>
+            </View>
+            <View style={styles.charPickerRow}>
+              {(
+                [
+                  {
+                    key: 'male' as AvatarGender,
+                    name: 'Martial Striker',
+                    img: require('../../assets/avatars/male_3d.jpg'),
+                  },
+                  {
+                    key: 'female' as AvatarGender,
+                    name: 'Urban Mystic',
+                    img: require('../../assets/avatars/female_3d.jpg'),
+                  },
+                ]
+              ).map((av) => {
+                const active = selectedAvatar === av.key;
+                return (
+                  <Pressable
+                    key={av.key}
+                    onPress={() => {
+                      void setAvatar(av.key);
+                      setIsCharModalOpen(false);
+                    }}
+                    style={[styles.charBox, active && styles.charBoxActive]}
+                  >
+                    <PixelHeroSprite gender={av.key} stage="Warrior" size={56} />
+                    <Text style={[styles.charBoxName, active && { color: Colors.primary }]}>
+                      {av.name}
+                    </Text>
+                    {active ? <Text style={styles.activeCheck}>Active ✓</Text> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Delete Account Modal */}
+      <Modal
+        visible={isDeleteModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsDeleteModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Delete Account</Text>
             <Text style={styles.modalBody}>
-              This permanently erases your account, habits, XP, and streaks. This cannot be undone.
+              This permanently removes your hero, streaks, XP, and habits. Enter your password to confirm.
             </Text>
             <TextInput
               style={styles.modalInput}
               value={deletePassword}
               onChangeText={setDeletePassword}
-              placeholder="Enter your password to confirm"
+              placeholder="Enter password"
               placeholderTextColor={Colors.textMuted}
               secureTextEntry
               autoCapitalize="none"
             />
-            {deleteError ? <Text style={styles.errorText}>{deleteError}</Text> : null}
+            {deleteError ? <Text style={styles.errMsg}>{deleteError}</Text> : null}
             <View style={styles.modalBtns}>
-              <Pressable style={styles.modalCancelBtn} onPress={() => setIsDeleteModalOpen(false)} disabled={isDeleting}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+              <Pressable
+                style={styles.cancelBtn}
+                onPress={() => setIsDeleteModalOpen(false)}
+                disabled={isDeleting}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
               </Pressable>
-              <Pressable style={styles.modalDeleteBtn} onPress={handleConfirmDelete} disabled={isDeleting}>
+              <Pressable
+                style={[styles.dangerBtn, isDeleting && { opacity: 0.6 }]}
+                onPress={() => void handleConfirmDelete()}
+                disabled={isDeleting}
+              >
                 {isDeleting ? (
-                  <ActivityIndicator color="#FFF" size="small" />
+                  <ActivityIndicator size="small" color="#FFF" />
                 ) : (
-                  <Text style={styles.modalDeleteText}>Delete Forever</Text>
+                  <Text style={styles.dangerBtnText}>Delete</Text>
                 )}
               </Pressable>
             </View>
           </View>
         </View>
       </Modal>
+
+      <RankInfoModal
+        visible={isRankModalOpen}
+        currentLevel={heroLevel}
+        onClose={() => setIsRankModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
-  scroll: { padding: Spacing.md, gap: Spacing.md, paddingBottom: 28 },
-
-  pageHeader: { gap: 2 },
-  pageTitle: { color: Colors.textPrimary, fontSize: 22, fontWeight: '900' },
-  pageSub: { color: Colors.textSecondary, fontSize: 12 },
-
-  card: {
-    backgroundColor: Colors.cardBackground,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radii.xl,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  sectionTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800' },
-  sectionSub: { color: Colors.textSecondary, fontSize: 12, marginTop: -4 },
-
-  // Profile
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  bigAvatarRing: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    borderWidth: 3,
-    borderColor: Colors.primary,
-    overflow: 'hidden',
-    backgroundColor: Colors.deepViolet,
-  },
-  bigAvatarImg: { width: '100%', height: '100%' },
-  profileInfo: { flex: 1, gap: 3 },
-  profileName: { color: Colors.textPrimary, fontSize: 17, fontWeight: '800' },
-  profileEmail: { color: Colors.textSecondary, fontSize: 12 },
-  heroBadge: {
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    alignSelf: 'flex-start',
-  },
-  heroBadgeText: { color: Colors.lightViolet, fontSize: 11, fontWeight: '700' },
-
-  // Avatar picker
-  avatarRow: { flexDirection: 'row', gap: 10 },
-  avatarCard: {
-    flex: 1,
-    backgroundColor: Colors.secondaryBackground,
-    borderRadius: Radii.lg,
-    borderWidth: 2,
-    borderColor: Colors.border,
-    padding: 12,
-    alignItems: 'center',
-    gap: 5,
-  },
-  avatarThumbWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    overflow: 'hidden',
-    borderWidth: 2.5,
-    borderColor: Colors.border,
-  },
-  avatarThumb: { width: '100%', height: '100%' },
-  checkBadge: {
-    position: 'absolute', bottom: 0, right: 0,
-    width: 18, height: 18, borderRadius: 9,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1.5, borderColor: '#FFF',
-  },
-  avatarName: { color: Colors.textSecondary, fontSize: 12, fontWeight: '800' },
-  avatarRole: { color: Colors.textMuted, fontSize: 10, fontWeight: '600' },
-
-  // Reminder
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  flex1: { flex: 1 },
-  timeArea: { gap: 10, marginTop: 4 },
-  timePreview: {
-    color: Colors.lightViolet,
-    fontSize: 32,
-    fontWeight: '900',
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
-  stepperRow: {
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+  },
+  backBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  headerTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixelHud,
+    fontSize: 16,
+  },
+  scroll: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: 40,
+    gap: 14,
+  },
+
+  // Purple VIP Promo Banner (Screenshot 7)
+  heroBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: Radii.md,
+    overflow: 'hidden',
+  },
+  bannerTitle: {
+    color: '#FFFFFF',
+    fontFamily: Fonts.pixelHud,
+    fontSize: 14,
+  },
+  bannerSub: {
+    color: '#EDE9FE',
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  bannerCat: {
+    marginLeft: 8,
+  },
+
+  // Grouped Settings Cards (Screenshot 7 & 10)
+  groupCard: {
+    backgroundColor: '#1E1B2B',
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: 'hidden',
+  },
+  sectionLabel: {
+    color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+    marginTop: 6,
+    marginBottom: -4,
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
     gap: 10,
   },
-  stepperGroup: { alignItems: 'center', gap: 4 },
-  stepperLabel: { color: Colors.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
-  stepperBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepBtn: {
-    width: 36, height: 36,
-    borderRadius: 10,
-    backgroundColor: Colors.secondaryBackground,
-    borderWidth: 1.5, borderColor: Colors.border,
-    alignItems: 'center', justifyContent: 'center',
+  rowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
   },
-  stepperVal: { color: Colors.textPrimary, fontSize: 20, fontWeight: '900', minWidth: 36, textAlign: 'center' },
-  colon: { color: Colors.textSecondary, fontSize: 24, fontWeight: '900', marginTop: 16 },
-  saveReminderBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: Radii.sm,
-    paddingVertical: 12,
-    alignItems: 'center',
+  rowLabel: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
   },
-  saveReminderText: { color: Colors.textPrimary, fontSize: 14, fontWeight: '800' },
-  testBtn: {
+  rowSub: {
+    color: Colors.textMuted,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  rowActionPurple: {
+    color: '#C4B5FD',
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+  rowActionMuted: {
+    color: Colors.textMuted,
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+  proBadge: {
+    backgroundColor: 'rgba(139, 92, 246, 0.25)',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: Radii.xs,
+    borderWidth: 1,
+    borderColor: '#8B5CF6',
+  },
+  proBadgeText: {
+    color: '#C4B5FD',
+    fontFamily: Fonts.pixel,
+    fontSize: 10,
+  },
+
+  // Stepper
+  stepperWrap: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+  },
+  stepBtn: {
+    width: 26,
+    height: 26,
+    backgroundColor: Colors.surfaceRaised,
+    borderRadius: Radii.xs,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  timeVal: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixelHud,
+    fontSize: 12,
+    minWidth: 80,
+    textAlign: 'center',
+  },
+  minBtn: {
+    backgroundColor: 'rgba(139, 92, 246, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radii.xs,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+  },
+  minBtnText: {
+    color: Colors.lightViolet,
+    fontFamily: Fonts.pixel,
+    fontSize: 10,
+  },
+
+  errMsg: {
+    color: Colors.error,
+    fontSize: 11,
+    paddingHorizontal: 4,
+  },
+  okMsg: {
+    color: Colors.success,
+    fontSize: 11,
+    paddingHorizontal: 4,
+  },
+  versionFooter: {
+    color: Colors.textMuted,
+    fontFamily: Fonts.pixel,
+    fontSize: 11,
+    textAlign: 'center',
+    paddingVertical: 14,
+  },
+
+  // Modals
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.md,
+  },
+  modalCard: {
+    width: '100%',
+    backgroundColor: '#1E1B2B',
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 16,
+    gap: 12,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  modalTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixelHud,
+    fontSize: 15,
+  },
+  modalBody: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  modalInput: {
+    backgroundColor: Colors.surfaceRaised,
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radii.sm,
-    paddingVertical: 10,
-  },
-  testBtnText: { color: Colors.lightViolet, fontSize: 13, fontWeight: '700' },
-  successText: { color: Colors.success, fontSize: 13, fontWeight: '600' },
-  errorText: { color: Colors.error, fontSize: 13 },
-
-  // Security actions
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-  },
-  actionText: { color: Colors.textPrimary, fontSize: 15, fontWeight: '600', flex: 1 },
-  chevron: { marginLeft: 'auto' },
-  divider: { height: 1, backgroundColor: Colors.border },
-
-  // Modal
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(16,11,31,0.88)',
-    justifyContent: 'center',
-    padding: Spacing.lg,
-  },
-  modalCard: {
-    backgroundColor: Colors.cardBackground,
-    borderRadius: Radii.xl,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    gap: 12,
-  },
-  modalTitle: { color: Colors.textPrimary, fontSize: 18, fontWeight: '900' },
-  modalBody: { color: Colors.textSecondary, fontSize: 13, lineHeight: 20 },
-  modalInput: {
-    backgroundColor: Colors.secondaryBackground,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radii.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    padding: 10,
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: 13,
   },
-  modalBtns: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
-  modalCancelBtn: {
-    backgroundColor: Colors.secondaryBackground,
+  modalBtns: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  cancelBtn: {
+    flex: 1,
+    backgroundColor: Colors.surfaceRaised,
+    paddingVertical: 10,
     borderRadius: Radii.sm,
-    paddingHorizontal: 16, paddingVertical: 10,
-    borderWidth: 1, borderColor: Colors.border,
+    alignItems: 'center',
   },
-  modalCancelText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '700' },
-  modalDeleteBtn: {
+  cancelBtnText: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+  dangerBtn: {
+    flex: 1,
     backgroundColor: Colors.error,
+    paddingVertical: 10,
     borderRadius: Radii.sm,
-    paddingHorizontal: 16, paddingVertical: 10,
+    alignItems: 'center',
   },
-  modalDeleteText: { color: '#FFF', fontSize: 14, fontWeight: '900' },
+  dangerBtnText: {
+    color: '#FFF',
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+
+  charPickerRow: {
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'center',
+    paddingVertical: 12,
+  },
+  charBox: {
+    flex: 1,
+    backgroundColor: '#242132',
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: Radii.md,
+    alignItems: 'center',
+    padding: 12,
+    gap: 6,
+  },
+  charBoxActive: {
+    borderColor: Colors.primary,
+    backgroundColor: 'rgba(139, 92, 246, 0.15)',
+  },
+  charBoxName: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+  activeCheck: {
+    color: Colors.success,
+    fontFamily: Fonts.pixel,
+    fontSize: 10,
+  },
 });

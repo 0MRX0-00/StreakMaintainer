@@ -1,8 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PixelHeroSprite } from './PixelHeroSprite';
 import { CharacterStage } from '../services/apiClient';
-import { Colors, Radii, Spacing } from './Theme';
+import { useAuth } from '../services/authContext';
+import { Colors, Fonts, Radii, Spacing } from './Theme';
 
 interface LevelUpBannerProps {
   visible: boolean;
@@ -19,6 +20,7 @@ export function LevelUpBanner({
   evolved,
   onDismiss,
 }: LevelUpBannerProps) {
+  const { selectedAvatar } = useAuth();
   const scale = useRef(new Animated.Value(0.85)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -54,10 +56,10 @@ export function LevelUpBanner({
           ]}
         >
           <View style={styles.iconCircle}>
-            <Ionicons name="sparkles" size={32} color={Colors.lightViolet} />
+            <PixelHeroSprite gender={selectedAvatar} stage={stage} size={68} />
           </View>
 
-          <Text style={styles.kicker}>LEVEL UP</Text>
+          <Text style={styles.kicker}>LEVEL UP!</Text>
           <Text style={styles.levelHeadline}>Level {newLevel} Reached</Text>
           <Text style={styles.bodyText}>
             {evolved
@@ -102,34 +104,36 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   kicker: {
-    color: Colors.lightViolet,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 2,
+    color: Colors.gold,
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
+    letterSpacing: 1.5,
   },
   levelHeadline: {
     color: Colors.textPrimary,
-    fontSize: 24,
-    fontWeight: '800',
+    fontFamily: Fonts.pixel,
+    fontSize: 22,
     marginTop: 6,
   },
   bodyText: {
     color: Colors.textSecondary,
-    fontSize: 14,
+    fontSize: 13,
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: 19,
     marginTop: 10,
     marginBottom: Spacing.lg,
   },
   button: {
     backgroundColor: Colors.primary,
+    borderBottomWidth: 4,
+    borderBottomColor: Colors.deepViolet,
     paddingHorizontal: 28,
     paddingVertical: 12,
-    borderRadius: Radii.md,
+    borderRadius: Radii.sm,
   },
   buttonText: {
     color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
     fontSize: 15,
-    fontWeight: '700',
   },
 });
