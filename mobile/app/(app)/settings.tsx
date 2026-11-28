@@ -17,7 +17,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Radii, Spacing } from '../../components/Theme';
 import { api } from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
-import { syncDailyReminder } from '../../services/notificationService';
+import {
+  sendTestNotification,
+  syncDailyReminder,
+} from '../../services/notificationService';
 
 function formatTime(hour: number, minute: number): string {
   const period = hour >= 12 ? 'PM' : 'AM';
@@ -36,6 +39,26 @@ export default function SettingsScreen() {
   const [isSavingReminder, setIsSavingReminder] = useState(false);
   const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
   const [reminderError, setReminderError] = useState<string | null>(null);
+  const [isTestingNotification, setIsTestingNotification] = useState(false);
+  const [testNotificationFeedback, setTestNotificationFeedback] = useState<string | null>(null);
+
+  async function handleTestNotification() {
+    setIsTestingNotification(true);
+    setTestNotificationFeedback(null);
+    setReminderError(null);
+    try {
+      const ok = await sendTestNotification(3);
+      if (!ok) {
+        setReminderError('Notification permission not granted. Please enable notifications in your phone settings.');
+      } else {
+        setTestNotificationFeedback('✓ Test alert scheduled! Exit the app or lock screen now — it will arrive in 3 seconds.');
+      }
+    } catch {
+      setReminderError('Could not schedule test notification.');
+    } finally {
+      setIsTestingNotification(false);
+    }
+  }
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
@@ -69,21 +92,17 @@ export default function SettingsScreen() {
         reminderMinute: minute,
       });
 
-      let habitName: string | null = null;
-      let completedToday = false;
+      let habits: Array<{ id: string; name: string; completedToday: boolean }> = [];
       if (token) {
         const res = await api.getProgress(token);
-        const active = res.progress.habits[0];
-        habitName = active?.name ?? null;
-        completedToday = Boolean(active?.completedToday);
+        habits = res.progress.habits;
       }
 
       const ok = await syncDailyReminder({
         enabled: nextEnabled,
         hour,
         minute,
-        habitName,
-        completedToday,
+        habits,
       });
 
       if (nextEnabled && !ok) {
@@ -268,11 +287,32 @@ export default function SettingsScreen() {
                   <Text style={styles.saveReminderText}>Save Reminder Time</Text>
                 )}
               </Pressable>
+
+              {/* Instant Test Notification Button */}
+              <Pressable
+                style={styles.testNotificationBtn}
+                onPress={handleTestNotification}
+                disabled={isTestingNotification}
+              >
+                {isTestingNotification ? (
+                  <ActivityIndicator color={Colors.textPrimary} size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="notifications-outline" size={16} color={Colors.lightViolet} />
+                    <Text style={styles.testNotificationBtnText}>
+                      Send Test Notification (3s)
+                    </Text>
+                  </>
+                )}
+              </Pressable>
             </View>
           ) : null}
 
           {reminderFeedback ? (
             <Text style={styles.successText}>{reminderFeedback}</Text>
+          ) : null}
+          {testNotificationFeedback ? (
+            <Text style={styles.testSuccessText}>{testNotificationFeedback}</Text>
           ) : null}
           {reminderError ? (
             <Text style={styles.errorText}>{reminderError}</Text>
@@ -485,6 +525,30 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  testNotificationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.secondaryBackground,
+    borderWidth: 1,
+    borderColor: Colors.borderActive,
+    borderRadius: Radii.md,
+    paddingVertical: 12,
+    marginTop: 8,
+  },
+  testNotificationBtnText: {
+    color: Colors.lightViolet,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  testSuccessText: {
+    color: '#34D399',
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 10,
+    lineHeight: 18,
   },
   successText: {
     color: Colors.success,

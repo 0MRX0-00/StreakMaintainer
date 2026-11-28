@@ -27,7 +27,10 @@ import {
   api,
 } from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
-import { syncDailyReminder } from '../../services/notificationService';
+import {
+  ensureNotificationPermission,
+  syncDailyReminder,
+} from '../../services/notificationService';
 
 function getInitials(name?: string): string {
   if (!name) return 'H';
@@ -89,18 +92,18 @@ export default function DashboardScreen() {
 
   useEffect(() => {
     void loadProgress(false);
+    // Request permission on app launch so Android 13+ displays the permission prompt
+    void ensureNotificationPermission();
   }, [loadProgress]);
 
-  // Keep scheduled local notifications synced with habit name & today's completion state
+  // Keep scheduled local notifications synced with habits & reminder preferences
   useEffect(() => {
     if (!user || !progress) return;
-    const activeHabit = progress.habits[0] ?? null;
     void syncDailyReminder({
       enabled: user.reminderEnabled,
       hour: user.reminderHour,
       minute: user.reminderMinute,
-      habitName: activeHabit?.name ?? null,
-      completedToday: Boolean(activeHabit?.completedToday),
+      habits: progress.habits,
     });
   }, [user, progress]);
 
