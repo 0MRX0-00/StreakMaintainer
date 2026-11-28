@@ -8,6 +8,7 @@ export function getEnv() {
   const jwtSecret = process.env.JWT_SECRET || '';
   const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '1d';
 
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim() || '';
   const smtpHost = process.env.SMTP_HOST?.trim() || '';
   const smtpPort = Number(process.env.SMTP_PORT || 587);
   const smtpUser = process.env.SMTP_USER?.trim() || '';
@@ -21,6 +22,7 @@ export function getEnv() {
     mongodbUri,
     jwtSecret,
     jwtExpiresIn,
+    brevoApiKey,
     smtpHost,
     smtpPort: Number.isFinite(smtpPort) && smtpPort > 0 ? smtpPort : 587,
     smtpUser,
