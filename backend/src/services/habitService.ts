@@ -103,12 +103,14 @@ export async function createHabit(
   const { todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
-  const existing = await Habit.findOne({ userId: objectUserId });
-  if (existing) {
-    throw new ApiError(
-      409,
-      'You already have a daily habit. Edit or delete it first.'
-    );
+  const duplicate = await Habit.findOne({ userId: objectUserId, name });
+  if (duplicate) {
+    throw new ApiError(409, 'You already have a habit with this name.');
+  }
+
+  const count = await Habit.countDocuments({ userId: objectUserId });
+  if (count >= 20) {
+    throw new ApiError(400, 'Maximum of 20 daily habits allowed.');
   }
 
   const habit = await Habit.create({

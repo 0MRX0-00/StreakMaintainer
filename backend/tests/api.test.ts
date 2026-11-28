@@ -115,11 +115,20 @@ describe('StreakUp Backend API', () => {
       expect(createRes.status).toBe(201);
       expect(createRes.body.habit.name).toBe('Solve one LeetCode problem');
 
+      // Multiple habits allowed:
       const secondRes = await request(app)
         .post('/api/habit')
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Study for 30 minutes' });
-      expect(secondRes.status).toBe(409);
+      expect(secondRes.status).toBe(201);
+      expect(secondRes.body.habit.name).toBe('Study for 30 minutes');
+
+      // Duplicate habit name blocked:
+      const dupRes = await request(app)
+        .post('/api/habit')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Study for 30 minutes' });
+      expect(dupRes.status).toBe(409);
 
       const editRes = await request(app)
         .put(`/api/habit/${createRes.body.habit.id}`)
@@ -132,6 +141,11 @@ describe('StreakUp Backend API', () => {
         .delete(`/api/habit/${createRes.body.habit.id}`)
         .set('Authorization', `Bearer ${token}`);
       expect(delRes.status).toBe(200);
+
+      const delSecondRes = await request(app)
+        .delete(`/api/habit/${secondRes.body.habit.id}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(delSecondRes.status).toBe(200);
 
       const afterDel = await request(app)
         .get('/api/habit')
