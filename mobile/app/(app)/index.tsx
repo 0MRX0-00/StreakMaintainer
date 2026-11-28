@@ -48,7 +48,7 @@ export default function DashboardScreen() {
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isCompleting, setIsCompleting] = useState(false);
+  const [completingHabitId, setCompletingHabitId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [celebrationCount, setCelebrationCount] = useState(0);
   const [isRankModalOpen, setIsRankModalOpen] = useState(false);
@@ -157,9 +157,13 @@ export default function DashboardScreen() {
     }
   }
 
-  async function handleMarkDone() {
-    const activeHabit = progress?.habits[0];
-    if (!token || !activeHabit || activeHabit.completedToday || isCompleting || !progress) {
+  async function handleMarkDone(habitId: string) {
+    if (!token || !progress || completingHabitId) {
+      return;
+    }
+
+    const targetHabit = progress.habits.find((h) => h.id === habitId);
+    if (!targetHabit || targetHabit.completedToday) {
       return;
     }
 
@@ -170,7 +174,7 @@ export default function DashboardScreen() {
     const nextStage = getStageForLevel(nextLevel);
     const nextStreak = progress.currentStreak + 1;
 
-    setIsCompleting(true);
+    setCompletingHabitId(habitId);
     setError(null);
 
     // Optimistic update
@@ -182,9 +186,8 @@ export default function DashboardScreen() {
       characterStage: nextStage,
       currentStreak: nextStreak,
       longestStreak: Math.max(progress.longestStreak, nextStreak),
-      completedToday: true,
       habits: progress.habits.map((h) =>
-        h.id === activeHabit.id
+        h.id === habitId
           ? { ...h, completedToday: true, currentStreak: h.currentStreak + 1 }
           : h
       ),
@@ -200,13 +203,13 @@ export default function DashboardScreen() {
     }
 
     try {
-      const result = await api.completeHabit(token, activeHabit.id);
+      const result = await api.completeHabit(token, habitId);
       setProgress(result.progress);
     } catch (err) {
       setProgress(previous);
       handleApiError(err);
     } finally {
-      setIsCompleting(false);
+      setCompletingHabitId(null);
     }
   }
 
@@ -257,18 +260,19 @@ export default function DashboardScreen() {
               <Text style={styles.profileName} numberOfLines={1}>
                 {user?.fullName ?? 'Adventurer'}
               </Text>
-              <Pressable
-                onPress={() => setIsRankModalOpen(true)}
-                style={styles.rankPill}
-                hitSlop={6}
-              >
+              <View style={styles.rankRow}>
                 <Text style={[styles.profileSub, { color: league.accentColor }]}>
                   {league.crestEmoji} {league.name}
                 </Text>
-                <View style={[styles.infoCircle, { backgroundColor: league.accentColor }]}>
+                <Pressable
+                  onPress={() => setIsRankModalOpen(true)}
+                  style={styles.infoCircleBtn}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  accessibilityLabel="View League Ranks"
+                >
                   <Text style={styles.infoCircleText}>!</Text>
-                </View>
-              </Pressable>
+                </Pressable>
+              </View>
             </View>
           </View>
 
@@ -317,7 +321,6 @@ export default function DashboardScreen() {
             stage={stage}
             level={level}
             celebrationTrigger={celebrationCount}
-            onPressRank={() => setIsRankModalOpen(true)}
           />
 
           <View style={styles.divider} />
@@ -330,46 +333,15 @@ export default function DashboardScreen() {
           />
         </LinearGradient>
 
-        {/* 4. Today's Habit */}
+        {/* 4. Daily Habits List with Multi-Habit Management */}
         <HabitCard
-          habit={activeHabit}
+          habits={progress?.habits ?? []}
           onCreateHabit={handleCreateHabit}
           onUpdateHabit={handleUpdateHabit}
           onDeleteHabit={handleDeleteHabit}
+          onCompleteHabit={handleMarkDone}
+          completingHabitId={completingHabitId}
         />
-
-        {/* 5. Mark as Done Button */}
-        {activeHabit ? (
-          <Pressable
-            onPress={handleMarkDone}
-            disabled={completedToday || isCompleting}
-            style={({ pressed }) => [
-              styles.completeBtn,
-              completedToday ? styles.completeBtnDone : styles.completeBtnActive,
-              pressed && !completedToday && { opacity: 0.9 },
-            ]}
-          >
-            {isCompleting ? (
-              <ActivityIndicator color={Colors.textPrimary} />
-            ) : (
-              <View style={styles.completeBtnContent}>
-                <Ionicons
-                  name={completedToday ? 'checkmark-circle' : 'flash'}
-                  size={20}
-                  color={Colors.textPrimary}
-                />
-                <Text style={styles.completeBtnText}>
-                  {completedToday ? 'Completed Today' : 'Mark as Done'}
-                </Text>
-                {!completedToday ? (
-                  <View style={styles.xpChip}>
-                    <Text style={styles.xpChipText}>+10 XP</Text>
-                  </View>
-                ) : null}
-              </View>
-            )}
-          </Pressable>
-        ) : null}
       </ScrollView>
 
       <LevelUpBanner
@@ -458,22 +430,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  rankPill: {
+  rankRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     marginTop: 2,
   },
-  infoCircle: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+  infoCircleBtn: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#F59E0B',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
   },
   infoCircleText: {
     color: '#100B1F',
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '900',
   },
   settingsBtn: {

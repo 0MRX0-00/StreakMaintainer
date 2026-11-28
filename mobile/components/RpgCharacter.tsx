@@ -18,7 +18,6 @@ interface RpgCharacterProps {
   level: number;
   celebrationTrigger?: number;
   avatar?: AvatarGender;
-  onPressRank?: () => void;
 }
 
 const AVATAR_IMAGES = {
@@ -68,7 +67,6 @@ export function RpgCharacter({
   level,
   celebrationTrigger = 0,
   avatar,
-  onPressRank,
 }: RpgCharacterProps) {
   const { selectedAvatar } = useAuth();
   const currentAvatar: AvatarGender = avatar || selectedAvatar || 'male';
@@ -144,23 +142,17 @@ export function RpgCharacter({
 
   return (
     <View style={styles.container}>
-      {/* Stage Badge with CoC-style '!' rank info button */}
-      <Pressable
-        onPress={onPressRank}
-        disabled={!onPressRank}
-        style={({ pressed }) => [
+      {/* Stage Badge - Non-interactive tier label */}
+      <View
+        style={[
           styles.stageBadge,
           { backgroundColor: meta.badgeBg, borderColor: meta.badgeBorder },
-          pressed && { opacity: 0.8 },
         ]}
       >
         <Text style={[styles.stageBadgeText, { color: meta.accentColor }]}>
           {stage.toUpperCase()} • {meta.rangeLabel}
         </Text>
-        <View style={[styles.infoExclamation, { backgroundColor: meta.accentColor }]}>
-          <Text style={styles.infoExclamationText}>!</Text>
-        </View>
-      </Pressable>
+      </View>
 
       {/* 3D Character Avatar Container with Float & Pulse */}
       <Animated.View
