@@ -25,6 +25,10 @@ import { getLeagueRank } from '../../components/RankSystem';
 import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
 import { CompletionHistoryDTO, ProgressDTO, api } from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
+import {
+  PlayerInventoryState,
+  loadInventoryState,
+} from '../../services/inventoryService';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_NAMES = [
@@ -55,6 +59,7 @@ export default function CalendarScreen() {
   const [month, setMonth] = useState(getInitialMonthKey);
   const [history, setHistory] = useState<CompletionHistoryDTO | null>(null);
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
+  const [inv, setInv] = useState<PlayerInventoryState | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,12 +71,14 @@ export default function CalendarScreen() {
       setIsLoading(true);
       setError(null);
       try {
-        const [histRes, progRes] = await Promise.all([
+        const [histRes, progRes, invRes] = await Promise.all([
           api.getHistory(token, targetMonth),
           api.getProgress(token),
+          loadInventoryState(),
         ]);
         setHistory(histRes.history);
         setProgress(progRes.progress);
+        setInv(invRes);
         setSelectedDate((prev) => prev ?? histRes.history.todayKey);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load journal');
@@ -201,7 +208,7 @@ export default function CalendarScreen() {
         <Text style={styles.hiTitle} numberOfLines={1}>
           Hi, {user?.fullName ?? 'Adventurer'}
         </Text>
-        <Pressable onPress={() => router.push('/(app)/settings')} hitSlop={8}>
+        <Pressable onPress={() => router.push('/settings')} hitSlop={8}>
           <Text style={styles.settingsLink}>Settings</Text>
         </Pressable>
       </View>
@@ -214,6 +221,7 @@ export default function CalendarScreen() {
           xpForNextLevel={progress?.xpForNextLevel ?? 100}
           doneCount={doneToday}
           totalCount={habits.length}
+          equipped={inv?.equipped}
         />
 
         {/* STR / INT / AGI 3-card row (Screenshot 7) */}

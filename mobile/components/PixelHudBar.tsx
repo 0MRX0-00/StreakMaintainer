@@ -1,4 +1,5 @@
 // PixelHudBar — Top 3-column RPG status bar (Crown Level | Heart Streak | Gem XP) + Rank ! trigger
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PixelCrownIcon, PixelGemIcon, PixelHeartIcon } from './PixelIcons';
@@ -10,6 +11,7 @@ interface PixelHudBarProps {
   currentStreak: number;
   totalXp: number;
   onPressRank: () => void;
+  onPressSettings?: () => void;
 }
 
 export function PixelHudBar({
@@ -17,6 +19,7 @@ export function PixelHudBar({
   currentStreak,
   totalXp,
   onPressRank,
+  onPressSettings,
 }: PixelHudBarProps) {
   const league = getLeagueRank(level);
 
@@ -46,10 +49,23 @@ export function PixelHudBar({
         </View>
       </Pressable>
 
-      {/* Right: Total XP */}
-      <View style={[styles.hudItem, { justifyContent: 'flex-end' }]}>
-        <PixelGemIcon size={19} />
-        <Text style={styles.hudText}>{totalXp}</Text>
+      {/* Right: Total XP & Settings Gear Icon */}
+      <View style={[styles.hudItem, { justifyContent: 'flex-end', gap: 10 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <PixelGemIcon size={19} />
+          <Text style={styles.hudText}>{totalXp}</Text>
+        </View>
+
+        {onPressSettings ? (
+          <Pressable
+            onPress={onPressSettings}
+            hitSlop={10}
+            style={({ pressed }) => [styles.settingsBtn, pressed && { opacity: 0.7 }]}
+            accessibilityLabel="Open Settings"
+          >
+            <Ionicons name="settings-sharp" size={19} color="#C4B5FD" />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -76,6 +92,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+  },
+  settingsBtn: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#262038',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#423B59',
   },
   hudText: {
     color: Colors.textPrimary,

@@ -63,14 +63,6 @@ export default function AppTabsLayout() {
           ),
         }}
       />
-
-      {/* Settings Screen — Navigated from Profile header 'Settings' link */}
-      <Tabs.Screen
-        name="settings"
-        options={{
-          href: null,
-        }}
-      />
     </Tabs>
   );
 }

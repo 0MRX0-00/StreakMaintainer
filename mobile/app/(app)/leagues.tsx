@@ -1,10 +1,10 @@
-// Monthly Challenge & Leaderboard Screen — Exact Habicat Screenshots 3 & 4 Layout
-// "Monthly Challenge" -> Month Banner -> "Choose Challenge" radio list -> "Join Challenge" CTA -> Challenge Details -> Leaderboard Top 10
+// League & Ranks Screen — Pure Clash & Habicat Ladder Progression
+// Displays current league rank, tier perks, level-up milestones, and the complete 8-tier League Ladder
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,147 +13,21 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  PixelFeatherIcon,
-  PixelStaffIcon,
-  PixelSwordIcon,
-} from '../../components/PixelIcons';
 import { RankInfoModal } from '../../components/RankInfoModal';
+import {
+  LEAGUE_RANKS,
+  getLeagueRank,
+  getNextLeagueRank,
+} from '../../components/RankSystem';
 import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
 import { ProgressDTO, api } from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
-
-interface ChallengeOption {
-  id: string;
-  title: string;
-  subtitle: string;
-  iconType: 'sword' | 'staff' | 'feather';
-  honorReward: number;
-}
-
-const CHALLENGES: ChallengeOption[] = [
-  {
-    id: 'ch_sitting',
-    title: 'Bidding Farewell to Prolonged Sitting',
-    subtitle: 'Saying goodbye to the chair, stand & stretch daily',
-    iconType: 'sword',
-    honorReward: 1200,
-  },
-  {
-    id: 'ch_reading',
-    title: 'Relishing Daily Reading Time',
-    subtitle: 'Bookworm mode activated, intellect & knowledge +1',
-    iconType: 'staff',
-    honorReward: 1200,
-  },
-  {
-    id: 'ch_diet',
-    title: 'Balanced Diet Versatility',
-    subtitle: 'Protein, vitamins, minerals... wholesome daily meals',
-    iconType: 'feather',
-    honorReward: 1200,
-  },
-];
-
-interface LeaderboardEntry {
-  rank: number;
-  name: string;
-  honor: number;
-  avatarEmoji: string;
-  barColor: string;
-  pct: number;
-}
-
-const LEADERBOARD: LeaderboardEntry[] = [
-  {
-    rank: 1,
-    name: '羅栗 (Hero Emperor)',
-    honor: 10966,
-    avatarEmoji: '🧙‍♂️',
-    barColor: '#F59E0B',
-    pct: 100,
-  },
-  {
-    rank: 2,
-    name: '전율하는알감자',
-    honor: 2447,
-    avatarEmoji: '⚔️',
-    barColor: '#22C55E',
-    pct: 75,
-  },
-  {
-    rank: 3,
-    name: 'Zimmer Volkovsky',
-    honor: 1897,
-    avatarEmoji: '🔮',
-    barColor: '#22C55E',
-    pct: 60,
-  },
-  {
-    rank: 4,
-    name: '亞舞 (Starlight)',
-    honor: 677,
-    avatarEmoji: '✨',
-    barColor: '#F5C542',
-    pct: 45,
-  },
-  {
-    rank: 5,
-    name: '悩める仔羊案内人',
-    honor: 434,
-    avatarEmoji: '🛡️',
-    barColor: '#F5C542',
-    pct: 35,
-  },
-  {
-    rank: 6,
-    name: 'Shining Star Guardian',
-    honor: 399,
-    avatarEmoji: '🌟',
-    barColor: '#F5C542',
-    pct: 30,
-  },
-  {
-    rank: 7,
-    name: 'Sugarteeth',
-    honor: 392,
-    avatarEmoji: '🍭',
-    barColor: '#F5C542',
-    pct: 28,
-  },
-  {
-    rank: 8,
-    name: 'Irene W',
-    honor: 296,
-    avatarEmoji: '🏹',
-    barColor: '#F5C542',
-    pct: 22,
-  },
-  {
-    rank: 9,
-    name: '11月の雨',
-    honor: 195,
-    avatarEmoji: '🌧️',
-    barColor: '#F5C542',
-    pct: 18,
-  },
-  {
-    rank: 10,
-    name: '宇 (Cosmos)',
-    honor: 138,
-    avatarEmoji: '🌌',
-    barColor: '#F5C542',
-    pct: 14,
-  },
-];
 
 export default function LeaguesScreen() {
   const { token } = useAuth();
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedChallengeId, setSelectedChallengeId] = useState<string>('ch_reading');
-  const [hasJoined, setHasJoined] = useState(false);
-  const [isExplainModalOpen, setIsExplainModalOpen] = useState(false);
+  const [isRankModalOpen, setIsRankModalOpen] = useState(false);
 
   const loadProgress = useCallback(
     async (refresh = false) => {
@@ -177,9 +51,11 @@ export default function LeaguesScreen() {
     }, [loadProgress])
   );
 
-  const handleJoinChallenge = () => {
-    setHasJoined(true);
-  };
+  const level = progress?.currentLevel ?? 1;
+  const totalXp = progress?.totalXp ?? 0;
+  const currentRank = getLeagueRank(level);
+  const nextRank = getNextLeagueRank(level);
+  const levelsNeeded = nextRank ? Math.max(1, nextRank.minLevel - level) : 0;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -194,12 +70,12 @@ export default function LeaguesScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Header Bar: Monthly Challenge + Explain (Screenshot 3) */}
+        {/* Top Header Bar */}
         <View style={styles.topHeader}>
           <View style={{ width: 60 }} />
-          <Text style={styles.headerTitle}>Monthly Challenge</Text>
+          <Text style={styles.headerTitle}>League & Ranks</Text>
           <Pressable
-            onPress={() => setIsExplainModalOpen(true)}
+            onPress={() => setIsRankModalOpen(true)}
             hitSlop={8}
             style={({ pressed }) => [pressed && { opacity: 0.7 }]}
           >
@@ -207,201 +83,185 @@ export default function LeaguesScreen() {
           </Pressable>
         </View>
 
-        {/* Month Banner: November (Screenshot 3) */}
-        <View style={styles.monthBanner}>
-          <View style={styles.monthPill}>
-            <Text style={styles.monthPillText}>November</Text>
+        {/* Hero Banner: Current League Status */}
+        <LinearGradient
+          colors={['#24294D', '#161426']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroBanner}
+        >
+          <View style={styles.tierPill}>
+            <Text style={styles.tierPillText}>
+              Tier {currentRank.tierNumber} · {currentRank.name}
+            </Text>
           </View>
-          <Text style={styles.bannerHeadline}>
-            The Mysterious Ritual of the Night Witch
-          </Text>
+          <Text style={styles.bannerHeadline}>{currentRank.title}</Text>
           <View style={styles.timerRow}>
-            <Ionicons name="time-outline" size={14} color={Colors.textSecondary} />
-            <Text style={styles.timerText}>3 days</Text>
+            <Ionicons name="shield-checkmark-outline" size={15} color="#C4B5FD" />
+            <Text style={styles.timerText}>
+              {nextRank
+                ? `${levelsNeeded} ${levelsNeeded === 1 ? 'level' : 'levels'} to ${nextRank.name}`
+                : 'Maximum League Achieved! 👑'}
+            </Text>
           </View>
-        </View>
+        </LinearGradient>
 
-        {/* Choose Challenge Section (Screenshot 3) */}
+        {/* Current Perks & Stats Section */}
         <View style={styles.sectionWrap}>
-          <Text style={styles.sectionHeading}>Choose Challenge</Text>
+          <Text style={styles.sectionHeading}>Current Rank Perks</Text>
+          <View style={styles.perkCard}>
+            <View style={styles.perkTopRow}>
+              <View style={styles.crestWrap}>
+                <Text style={styles.crestEmojiLarge}>{currentRank.crestEmoji}</Text>
+              </View>
+              <View style={styles.perkInfo}>
+                <Text style={styles.perkTitle}>{currentRank.perk}</Text>
+                <Text style={styles.perkDesc}>{currentRank.description}</Text>
+              </View>
+            </View>
 
-          <View style={styles.challengeList}>
-            {CHALLENGES.map((ch) => {
-              const isSelected = selectedChallengeId === ch.id;
-              return (
-                <Pressable
-                  key={ch.id}
-                  onPress={() => setSelectedChallengeId(ch.id)}
-                  style={[
-                    styles.challengeCard,
-                    isSelected && styles.challengeCardSelected,
-                  ]}
-                >
-                  {/* Radio Indicator */}
-                  <View style={[styles.radioCircle, isSelected && styles.radioCircleActive]}>
-                    {isSelected ? <View style={styles.radioDot} /> : null}
-                  </View>
+            <View style={styles.perkDivider} />
 
-                  {/* Text details */}
-                  <View style={styles.challengeInfo}>
-                    <Text
-                      style={[
-                        styles.challengeTitle,
-                        isSelected && { color: Colors.textPrimary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {ch.title}
-                    </Text>
-                    <Text style={styles.challengeSub} numberOfLines={1}>
-                      {ch.subtitle}
-                    </Text>
-                  </View>
-
-                  {/* Pixel Stat Icon */}
-                  <View style={styles.statIconBox}>
-                    {ch.iconType === 'sword' ? (
-                      <PixelSwordIcon size={20} />
-                    ) : ch.iconType === 'staff' ? (
-                      <PixelStaffIcon size={20} />
-                    ) : (
-                      <PixelFeatherIcon size={20} />
-                    )}
-                  </View>
-                </Pressable>
-              );
-            })}
+            <View style={styles.perkMetaRow}>
+              <View style={styles.perkMetaItem}>
+                <Ionicons name="flash-outline" size={15} color={Colors.gold} />
+                <Text style={styles.perkMetaText}>Hero Level {level}</Text>
+              </View>
+              <View style={styles.perkMetaItem}>
+                <Ionicons name="sparkles-outline" size={15} color={Colors.lightViolet} />
+                <Text style={styles.perkMetaText}>{totalXp} Total XP</Text>
+              </View>
+            </View>
           </View>
 
-          {/* Join Challenge CTA Button */}
           <Pressable
-            onPress={handleJoinChallenge}
-            disabled={hasJoined}
-            style={[
-              styles.joinBtn,
-              hasJoined && styles.joinBtnJoined,
+            onPress={() => setIsRankModalOpen(true)}
+            style={({ pressed }) => [
+              styles.openGuideBtn,
+              pressed && { opacity: 0.9, transform: [{ translateY: 1 }] },
             ]}
           >
-            <Text style={styles.joinBtnText}>
-              {hasJoined ? '✓ Joined Challenge (Active)' : 'Join Challenge'}
-            </Text>
+            <Text style={styles.openGuideBtnText}>Inspect All Rank Perks (!)</Text>
           </Pressable>
         </View>
 
-        {/* Challenge Details Section (Screenshot 3) */}
+        {/* All League Tiers Ladder Section */}
         <View style={styles.sectionWrap}>
-          <Text style={styles.sectionHeading}>Challenge Details</Text>
-          <View style={styles.detailsCard}>
-            <View style={styles.detailRow}>
-              <Ionicons name="flag-outline" size={18} color="#C4B5FD" />
-              <Text style={styles.detailText}>Earn 1,200 Honor Points</Text>
-            </View>
-            <View style={styles.detailRow}>
-              <Ionicons name="people-outline" size={18} color={Colors.textSecondary} />
-              <Text style={styles.detailText}>
-                {hasJoined ? '1 challenger (You!)' : '0 challengers'}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Leaderboard Section (Screenshots 3 & 4) */}
-        <View style={styles.sectionWrap}>
-          <View style={styles.leaderboardHeader}>
-            <Text style={styles.sectionHeading}>Leaderboard</Text>
-            <Pressable onPress={() => setIsExplainModalOpen(true)}>
-              <Text style={styles.showMoreLink}>Show More</Text>
+          <View style={styles.ladderHeaderRow}>
+            <Text style={styles.sectionHeading}>League Tiers Ladder</Text>
+            <Pressable onPress={() => setIsRankModalOpen(true)}>
+              <Text style={styles.showMoreLink}>Tier Guide</Text>
             </Pressable>
           </View>
 
-          <View style={styles.leaderboardCard}>
-            {LEADERBOARD.map((item) => {
-              const isFirst = item.rank === 1;
-              const isSecond = item.rank === 2;
-              const isThird = item.rank === 3;
+          <View style={styles.ladderCard}>
+            {LEAGUE_RANKS.map((rank, index) => {
+              const isCurrent = rank.id === currentRank.id;
+              const isUnlocked = level >= rank.minLevel;
+              const tierSpan = Math.max(1, rank.maxLevel - rank.minLevel + 1);
+              const pct = isUnlocked
+                ? level > rank.maxLevel
+                  ? 100
+                  : Math.min(100, Math.round(((level - rank.minLevel + 1) / tierSpan) * 100))
+                : 0;
+
+              const crownColors = ['#F5C542', '#CBD5E1', '#D97706'];
+              const barColor =
+                level > rank.maxLevel
+                  ? Colors.success
+                  : isCurrent
+                  ? Colors.gold
+                  : '#3B374C';
 
               return (
-                <View key={item.rank} style={styles.leaderboardRow}>
-                  {/* Rank / Crown Badge */}
+                <Pressable
+                  key={rank.id}
+                  onPress={() => setIsRankModalOpen(true)}
+                  style={[
+                    styles.ladderRow,
+                    index < LEAGUE_RANKS.length - 1 && styles.ladderRowBorder,
+                    isCurrent && styles.ladderRowCurrent,
+                  ]}
+                >
+                  {/* Rank Index / Crown */}
                   <View style={styles.rankCol}>
-                    {isFirst ? (
-                      <Ionicons name="ribbon" size={20} color="#F59E0B" />
-                    ) : isSecond ? (
-                      <Ionicons name="ribbon" size={18} color="#CBD5E1" />
-                    ) : isThird ? (
-                      <Ionicons name="ribbon" size={18} color="#D97706" />
+                    {index < 3 ? (
+                      <View
+                        style={[
+                          styles.crownBadge,
+                          {
+                            backgroundColor: crownColors[index] + '25',
+                            borderColor: crownColors[index],
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.crownNum, { color: crownColors[index] }]}>
+                          {rank.tierNumber}
+                        </Text>
+                      </View>
                     ) : (
-                      <Text style={styles.rankNumberText}>{item.rank}</Text>
+                      <Text style={styles.rankNumText}>{rank.tierNumber}</Text>
                     )}
                   </View>
 
-                  {/* Pixel Avatar */}
-                  <View style={styles.avatarWrap}>
-                    <Text style={styles.avatarEmoji}>{item.avatarEmoji}</Text>
+                  {/* Crest Box */}
+                  <View
+                    style={[
+                      styles.crestBox,
+                      {
+                        borderColor: isUnlocked ? rank.accentColor : Colors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.crestEmoji}>{rank.crestEmoji}</Text>
                   </View>
 
-                  {/* Player Name, Honor Points & Bar */}
-                  <View style={styles.playerInfo}>
-                    <View style={styles.playerTopLine}>
-                      <Text style={styles.playerName} numberOfLines={1}>
-                        {item.name}
+                  {/* Name, Level Req & Progress Bar */}
+                  <View style={styles.ladderMid}>
+                    <View style={styles.ladderTopLine}>
+                      <Text
+                        style={[
+                          styles.ladderName,
+                          isUnlocked && { color: Colors.textPrimary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {rank.name}
                       </Text>
-                      <Text style={styles.playerHonor}>
-                        Earned {item.honor} honor
+                      <Text
+                        style={[
+                          styles.ladderReq,
+                          isCurrent && { color: Colors.primary },
+                        ]}
+                      >
+                        {isCurrent ? 'ACTIVE' : `Lv.${rank.minLevel}+`}
                       </Text>
                     </View>
 
-                    {/* Progress Bar (green or yellow matching screenshot 4) */}
-                    <View style={styles.honorTrack}>
+                    <View style={styles.ladderTrack}>
                       <View
                         style={[
-                          styles.honorFill,
+                          styles.ladderFill,
                           {
-                            width: `${item.pct}%`,
-                            backgroundColor: item.barColor,
+                            width: `${pct}%`,
+                            backgroundColor: barColor,
                           },
                         ]}
                       />
                     </View>
                   </View>
-                </View>
+                </Pressable>
               );
             })}
           </View>
         </View>
       </ScrollView>
 
-      {/* Explanation Modal */}
-      <Modal
-        visible={isExplainModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsExplainModalOpen(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalTopRow}>
-              <Text style={styles.modalTitle}>Monthly Challenges</Text>
-              <Pressable onPress={() => setIsExplainModalOpen(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
-              </Pressable>
-            </View>
-            <Text style={styles.modalBodyText}>
-              Every month a new mythical ritual begins! Select one of the 3 discipline challenges to earn Honor Points.
-              {'\n\n'}
-              Compete on the global leaderboard against fellow heroes. Completing habits awards +100 Honor points toward the 1,200 goal.
-              {'\n\n'}
-              ✨ All VIP bonus rewards, accessories, and participation badges are completely unlocked and free!
-            </Text>
-            <Pressable
-              onPress={() => setIsExplainModalOpen(false)}
-              style={styles.modalCloseBtn}
-            >
-              <Text style={styles.modalCloseBtnText}>Understood</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      <RankInfoModal
+        visible={isRankModalOpen}
+        currentLevel={level}
+        onClose={() => setIsRankModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -432,35 +292,39 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
-  // Month Banner
-  monthBanner: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
+  // Hero Banner
+  heroBanner: {
+    marginHorizontal: Spacing.md,
+    borderRadius: Radii.md,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#37324D',
+    gap: 6,
   },
-  monthPill: {
+  tierPill: {
     alignSelf: 'flex-start',
-    backgroundColor: '#242132',
+    backgroundColor: 'rgba(139, 92, 246, 0.25)',
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: Radii.xs,
-    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#8B5CF6',
   },
-  monthPillText: {
-    color: Colors.textSecondary,
+  tierPillText: {
+    color: '#C4B5FD',
     fontFamily: Fonts.pixel,
     fontSize: 11,
   },
   bannerHeadline: {
     color: Colors.textPrimary,
     fontFamily: Fonts.pixel,
-    fontSize: 16,
-    lineHeight: 22,
-    marginBottom: 6,
+    fontSize: 17,
   },
   timerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
+    marginTop: 2,
   },
   timerText: {
     color: Colors.textSecondary,
@@ -479,99 +343,84 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
 
-  // Challenge List
-  challengeList: {
-    gap: 8,
-    marginBottom: 12,
-  },
-  challengeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1E1B2B',
-    borderRadius: Radii.md,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  challengeCardSelected: {
-    borderColor: '#8B5CF6',
-    backgroundColor: '#262038',
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: Colors.textMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  radioCircleActive: {
-    borderColor: '#8B5CF6',
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#8B5CF6',
-  },
-  challengeInfo: {
-    flex: 1,
-  },
-  challengeTitle: {
-    color: Colors.textSecondary,
-    fontFamily: Fonts.pixel,
-    fontSize: 13,
-  },
-  challengeSub: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  statIconBox: {
-    marginLeft: 8,
-  },
-  joinBtn: {
-    backgroundColor: '#8B5CF6',
-    borderRadius: Radii.sm,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#C4B5FD',
-  },
-  joinBtnJoined: {
-    backgroundColor: '#059669',
-    borderColor: '#34D399',
-  },
-  joinBtnText: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.pixel,
-    fontSize: 13,
-  },
-
-  // Details Card
-  detailsCard: {
+  // Perk Card
+  perkCard: {
     backgroundColor: '#1E1B2B',
     borderRadius: Radii.md,
     padding: 14,
     borderWidth: 1,
     borderColor: Colors.border,
-    gap: 10,
+    gap: 12,
   },
-  detailRow: {
+  perkTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
   },
-  detailText: {
+  crestWrap: {
+    width: 48,
+    height: 48,
+    backgroundColor: '#28233C',
+    borderRadius: Radii.sm,
+    borderWidth: 1,
+    borderColor: '#4A4363',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  crestEmojiLarge: {
+    fontSize: 26,
+  },
+  perkInfo: {
+    flex: 1,
+  },
+  perkTitle: {
     color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 14,
+  },
+  perkDesc: {
+    color: Colors.textSecondary,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  perkDivider: {
+    height: 1,
+    backgroundColor: Colors.divider,
+  },
+  perkMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  perkMetaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  perkMetaText: {
+    color: Colors.textSecondary,
     fontFamily: Fonts.pixel,
     fontSize: 12,
   },
 
-  // Leaderboard
-  leaderboardHeader: {
+  openGuideBtn: {
+    backgroundColor: 'rgba(139, 92, 246, 0.2)',
+    borderWidth: 1,
+    borderColor: '#8B5CF6',
+    borderRadius: Radii.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  openGuideBtnText: {
+    color: '#C4B5FD',
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+
+  // Ladder
+  ladderHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -582,115 +431,88 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pixel,
     fontSize: 12,
   },
-  leaderboardCard: {
+  ladderCard: {
     backgroundColor: '#1E1B2B',
     borderRadius: Radii.md,
-    padding: 12,
     borderWidth: 1,
     borderColor: Colors.border,
-    gap: 12,
+    overflow: 'hidden',
   },
-  leaderboardRow: {
+  ladderRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    gap: 10,
+  },
+  ladderRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
+  },
+  ladderRowCurrent: {
+    backgroundColor: 'rgba(139, 92, 246, 0.12)',
   },
   rankCol: {
-    width: 28,
+    width: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rankNumberText: {
-    color: Colors.textSecondary,
+  crownBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  crownNum: {
+    fontFamily: Fonts.pixel,
+    fontSize: 10,
+  },
+  rankNumText: {
+    color: Colors.textMuted,
     fontFamily: Fonts.pixel,
     fontSize: 12,
   },
-  avatarWrap: {
-    width: 34,
-    height: 34,
-    backgroundColor: '#29243B',
-    borderRadius: Radii.sm,
+  crestBox: {
+    width: 32,
+    height: 32,
+    backgroundColor: '#28233C',
+    borderRadius: Radii.xs,
     borderWidth: 1,
-    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
   },
-  avatarEmoji: {
-    fontSize: 18,
+  crestEmoji: {
+    fontSize: 16,
   },
-  playerInfo: {
+  ladderMid: {
     flex: 1,
+    gap: 4,
   },
-  playerTopLine: {
+  ladderTopLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
   },
-  playerName: {
-    color: Colors.textPrimary,
+  ladderName: {
+    color: Colors.textMuted,
     fontFamily: Fonts.pixel,
     fontSize: 12,
-    flex: 1,
-    marginRight: 8,
   },
-  playerHonor: {
+  ladderReq: {
     color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
     fontSize: 11,
   },
-  honorTrack: {
-    height: 6,
+  ladderTrack: {
+    height: 5,
     backgroundColor: '#12101A',
     borderRadius: 3,
     overflow: 'hidden',
   },
-  honorFill: {
+  ladderFill: {
     height: '100%',
     borderRadius: 3,
-  },
-
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.md,
-  },
-  modalCard: {
-    width: '100%',
-    backgroundColor: '#1E1B2B',
-    borderRadius: Radii.md,
-    borderWidth: 1,
-    borderColor: '#8B5CF6',
-    padding: 18,
-  },
-  modalTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  modalTitle: {
-    color: Colors.textPrimary,
-    fontFamily: Fonts.pixelHud,
-    fontSize: 16,
-  },
-  modalBodyText: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 19,
-    marginBottom: 16,
-  },
-  modalCloseBtn: {
-    backgroundColor: '#8B5CF6',
-    paddingVertical: 10,
-    borderRadius: Radii.sm,
-    alignItems: 'center',
-  },
-  modalCloseBtnText: {
-    color: '#FFFFFF',
-    fontFamily: Fonts.pixel,
-    fontSize: 13,
   },
 });

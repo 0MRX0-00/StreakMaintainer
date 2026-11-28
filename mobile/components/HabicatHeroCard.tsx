@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { CharacterStage } from '../services/apiClient';
 import { useAuth } from '../services/authContext';
+import { EquippedGear } from '../services/inventoryService';
 import { AvatarGender } from '../services/tokenStorage';
 import { PixelHeroSprite } from './PixelHeroSprite';
 import { Colors, Fonts, Radii } from './Theme';
@@ -15,6 +16,7 @@ interface HabicatHeroCardProps {
   totalCount: number;
   avatar?: AvatarGender;
   celebrationTrigger?: number;
+  equipped?: EquippedGear | null;
 }
 
 export function HabicatHeroCard({
@@ -25,6 +27,7 @@ export function HabicatHeroCard({
   totalCount,
   avatar,
   celebrationTrigger = 0,
+  equipped,
 }: HabicatHeroCardProps) {
   const { selectedAvatar } = useAuth();
   const gender: AvatarGender = avatar || selectedAvatar || 'male';
@@ -69,6 +72,7 @@ export function HabicatHeroCard({
           stage={stage}
           size={72}
           celebrationTrigger={celebrationTrigger}
+          equipped={equipped}
         />
       </View>
 

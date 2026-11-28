@@ -17,19 +17,19 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PixelHeroSprite } from '../../components/PixelHeroSprite';
-import { PixelCatPeekIcon } from '../../components/PixelIcons';
-import { PixelToggle } from '../../components/PixelToggle';
-import { RankInfoModal } from '../../components/RankInfoModal';
-import { getLeagueRank } from '../../components/RankSystem';
-import { Colors, Fonts, Radii, Spacing } from '../../components/Theme';
-import { api } from '../../services/apiClient';
-import { useAuth } from '../../services/authContext';
+import { PixelHeroSprite } from '../components/PixelHeroSprite';
+import { PixelCatPeekIcon } from '../components/PixelIcons';
+import { PixelToggle } from '../components/PixelToggle';
+import { RankInfoModal } from '../components/RankInfoModal';
+import { getLeagueRank } from '../components/RankSystem';
+import { Colors, Fonts, Radii, Spacing } from '../components/Theme';
+import { api } from '../services/apiClient';
+import { useAuth } from '../services/authContext';
 import {
   sendTestNotification,
   syncDailyReminder,
-} from '../../services/notificationService';
-import { AvatarGender } from '../../services/tokenStorage';
+} from '../services/notificationService';
+import { AvatarGender } from '../services/tokenStorage';
 
 function formatTime(hour: number, minute: number): string {
   const period = hour >= 12 ? 'PM' : 'AM';
@@ -348,55 +348,60 @@ export default function SettingsScreen() {
         </View>
 
         {/* Reminders / Push Notifications Section */}
-        <Text style={styles.sectionLabel}>Reminders</Text>
+        <Text style={styles.sectionLabel}>Daily Reminders</Text>
         <View style={styles.groupCard}>
           <View style={[styles.listRow, styles.rowBorder]}>
-            <Ionicons name="notifications-outline" size={19} color={Colors.textPrimary} />
-            <Text style={[styles.rowLabel, { flex: 1 }]}>Daily Reminder</Text>
+            <Ionicons name="alarm-outline" size={20} color={Colors.textPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Enable Daily Reminder</Text>
             <PixelToggle
               value={enabled}
-              onValueChange={(v) => void handleToggle(v)}
-              disabled={isSavingReminder}
+              onValueChange={(val) => void handleToggle(val)}
             />
           </View>
 
-          <View style={[styles.listRow, styles.rowBorder]}>
-            <Ionicons name="time-outline" size={19} color={Colors.textPrimary} />
-            <Text style={[styles.rowLabel, { flex: 1 }]}>Reminder Time</Text>
-            <View style={styles.stepperWrap}>
-              <Pressable onPress={() => adjustHour(-1)} style={styles.stepBtn}>
-                <Ionicons name="remove" size={13} color={Colors.textPrimary} />
-              </Pressable>
-              <Text style={styles.timeVal}>{formatTime(hour, minute)}</Text>
-              <Pressable onPress={() => adjustHour(1)} style={styles.stepBtn}>
-                <Ionicons name="add" size={13} color={Colors.textPrimary} />
-              </Pressable>
-              <Pressable onPress={() => adjustMinute(15)} style={styles.minBtn}>
-                <Text style={styles.minBtnText}>+15m</Text>
-              </Pressable>
+          {enabled ? (
+            <View style={[styles.listRow, styles.rowBorder]}>
+              <Ionicons name="time-outline" size={20} color={Colors.textPrimary} />
+              <Text style={[styles.rowLabel, { flex: 1 }]}>Reminder Time</Text>
+              <View style={styles.stepperWrap}>
+                <Pressable
+                  onPress={() => {
+                    adjustHour(-1);
+                    void handleSaveReminder();
+                  }}
+                  style={styles.stepBtn}
+                >
+                  <Ionicons name="chevron-down" size={14} color={Colors.textPrimary} />
+                </Pressable>
+                <Text style={styles.timeVal}>{formatTime(hour, minute)}</Text>
+                <Pressable
+                  onPress={() => {
+                    adjustHour(1);
+                    void handleSaveReminder();
+                  }}
+                  style={styles.stepBtn}
+                >
+                  <Ionicons name="chevron-up" size={14} color={Colors.textPrimary} />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    adjustMinute(15);
+                    void handleSaveReminder();
+                  }}
+                  style={styles.minBtn}
+                >
+                  <Text style={styles.minBtnText}>+15m</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-
-          <Pressable
-            onPress={() => void handleSaveReminder(enabled)}
-            disabled={isSavingReminder}
-            style={[styles.listRow, styles.rowBorder]}
-          >
-            <Ionicons name="checkmark-circle-outline" size={19} color={Colors.textPrimary} />
-            <Text style={[styles.rowLabel, { flex: 1 }]}>Save Schedule</Text>
-            {isSavingReminder ? (
-              <ActivityIndicator size="small" color={Colors.primary} />
-            ) : (
-              <Text style={styles.rowActionPurple}>Save</Text>
-            )}
-          </Pressable>
+          ) : null}
 
           <Pressable
             onPress={() => void handleTestNotification()}
             disabled={isTestingNotification}
             style={styles.listRow}
           >
-            <Ionicons name="paper-plane-outline" size={19} color={Colors.primary} />
+            <Ionicons name="notifications-outline" size={20} color={Colors.primary} />
             <Text style={[styles.rowLabel, { flex: 1, color: Colors.primary }]}>
               Push Test Notification Now
             </Text>
@@ -453,7 +458,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* Footer (Screenshot 10) */}
-        <Text style={styles.versionFooter}>Habicat v2.4.3 · StreakUp VIP Edition</Text>
+        <Text style={styles.versionFooter}>Habicat v2.4.3</Text>
       </ScrollView>
 
       {/* Character Switcher Modal */}
@@ -477,12 +482,12 @@ export default function SettingsScreen() {
                   {
                     key: 'male' as AvatarGender,
                     name: 'Martial Striker',
-                    img: require('../../assets/avatars/male_3d.jpg'),
+                    img: require('../assets/avatars/male_3d.jpg'),
                   },
                   {
                     key: 'female' as AvatarGender,
                     name: 'Urban Mystic',
-                    img: require('../../assets/avatars/female_3d.jpg'),
+                    img: require('../assets/avatars/female_3d.jpg'),
                   },
                 ]
               ).map((av) => {

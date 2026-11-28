@@ -1,6 +1,7 @@
 // Dashboard — Exact Habicat-inspired dark RPG layout:
 // Top HUD bar -> Horizontal Hero Card -> 7-Day Week Strip -> Habits/Quest List + Floating '+' FAB
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
@@ -44,6 +45,7 @@ const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function DashboardScreen() {
   const { user, token, logout } = useAuth();
+  const router = useRouter();
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [inv, setInv] = useState<PlayerInventoryState | null>(null);
   const [bossHitNotice, setBossHitNotice] = useState<string | null>(null);
@@ -91,10 +93,15 @@ export default function DashboardScreen() {
     [token, handleApiError]
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      void loadProgress(false);
+    }, [loadProgress])
+  );
+
   useEffect(() => {
-    void loadProgress(false);
     void ensureNotificationPermission();
-  }, [loadProgress]);
+  }, []);
 
   useEffect(() => {
     if (!progress || !token) return;
@@ -233,6 +240,7 @@ export default function DashboardScreen() {
         currentStreak={currentStreak}
         totalXp={totalXp}
         onPressRank={() => setIsRankModalOpen(true)}
+        onPressSettings={() => router.push('/settings')}
       />
 
       <ScrollView
@@ -263,6 +271,7 @@ export default function DashboardScreen() {
             doneCount={doneCount}
             totalCount={habits.length}
             celebrationTrigger={celebrationCount}
+            equipped={inv?.equipped}
           />
         </View>
 

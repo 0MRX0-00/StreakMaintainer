@@ -239,6 +239,7 @@ export default function InventoryScreen() {
               gender={selectedAvatar ?? 'male'}
               stage="Warrior"
               size={105}
+              equipped={invState?.equipped}
             />
             {equippedPet ? (
               <View style={styles.petCompanionBadge}>

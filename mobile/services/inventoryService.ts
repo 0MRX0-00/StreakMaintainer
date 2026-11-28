@@ -235,6 +235,381 @@ const DEFAULT_STATE: PlayerInventoryState = {
 };
 
 const CHEST_LOOT_POOL: Omit<InventoryItem, 'id' | 'quantity'>[] = [
+  // --- WEAPONS (Right Slot) ---
+  {
+    name: 'Radiant Crystal Blade',
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Epic',
+    description: 'Forged from fallen starlight, glowing with violet arcane aura.',
+    statBoost: { str: 18, int: 8 },
+  },
+  {
+    name: 'Flame Dragon Greatsword',
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Legendary',
+    description: 'Forged in magma, radiating scorch trails with every swing.',
+    statBoost: { str: 28, hp: 15 },
+  },
+  {
+    name: "Thunder God's Warhammer",
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Legendary',
+    description: 'Crackle of cosmic lightning arcs between its heavy golden spurs.',
+    statBoost: { str: 32, agi: 5 },
+  },
+  {
+    name: 'Archmage Staff of Whispers',
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Epic',
+    description: 'Staff embedded with a sapphire soul-stone pulsing with mana.',
+    statBoost: { int: 35, mp: 30 },
+  },
+  {
+    name: 'Celestial Artemis Longbow',
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Epic',
+    description: 'Fires spectral arrows woven from moonlight.',
+    statBoost: { agi: 24, int: 10 },
+  },
+  {
+    name: 'Shadow Assassin Dagger',
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Rare',
+    description: 'Coated in nightshade, silent and razor-sharp.',
+    statBoost: { agi: 20, str: 8 },
+  },
+  {
+    name: 'Sunforged Holy Claymore',
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Epic',
+    description: 'Infused with dawnlight that blinds procrastinating demons.',
+    statBoost: { str: 22, int: 14 },
+  },
+  {
+    name: 'Frostbite Wand of Cinders',
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Uncommon',
+    description: 'Dual-element crystal wand carved from glacial volcanic stone.',
+    statBoost: { int: 15 },
+  },
+  {
+    name: 'Ancient Obsidian Scythe',
+    type: 'gear',
+    slot: 'right',
+    rarity: 'Legendary',
+    description: 'Harvests negative habits with brutal swiftness.',
+    statBoost: { str: 26, agi: 18 },
+  },
+
+  // --- HEAD GEAR (Head Slot) ---
+  {
+    name: 'Crown of Celestial Honor',
+    type: 'gear',
+    slot: 'head',
+    rarity: 'Legendary',
+    description: 'Gleaming golden crown worn by the realm champion.',
+    statBoost: { str: 20, int: 25, agi: 15 },
+  },
+  {
+    name: 'Top Hat of the Interstellar Hero',
+    type: 'gear',
+    slot: 'head',
+    rarity: 'Epic',
+    description: 'An elegant magician top hat adorned with a frosty feather.',
+    statBoost: { int: 18, agi: 8 },
+  },
+  {
+    name: 'Dark Knight Full Visor Helm',
+    type: 'gear',
+    slot: 'head',
+    rarity: 'Epic',
+    description: 'Heavy blackened steel with glowing violet eye slit.',
+    statBoost: { hp: 35, str: 14 },
+  },
+  {
+    name: 'Phantom Assassin Hood',
+    type: 'gear',
+    slot: 'head',
+    rarity: 'Rare',
+    description: 'Veils the wearer in dark shadows, masking all movements.',
+    statBoost: { agi: 22 },
+  },
+  {
+    name: 'Wizard Pointed Hat of Stars',
+    type: 'gear',
+    slot: 'head',
+    rarity: 'Rare',
+    description: 'Embroidered with constellations that channel arcane focus.',
+    statBoost: { int: 20, mp: 25 },
+  },
+  {
+    name: 'Golden Halo of Enlightenment',
+    type: 'gear',
+    slot: 'head',
+    rarity: 'Legendary',
+    description: 'Floating sacred ring granting unbreakable focus and clarity.',
+    statBoost: { int: 30, hp: 25, str: 15 },
+  },
+  {
+    name: 'Goggles of the Steampunk Tinkerer',
+    type: 'gear',
+    slot: 'head',
+    rarity: 'Uncommon',
+    description: 'Brass magnifying lenses that analyze daily habit patterns.',
+    statBoost: { int: 12, agi: 8 },
+  },
+
+  // --- UPPER BODY (Upper Slot) ---
+  {
+    name: 'Dragon Scale Cuirass',
+    type: 'gear',
+    slot: 'upper',
+    rarity: 'Legendary',
+    description: 'Impenetrable molten scales that nullify negative habit damage.',
+    statBoost: { hp: 50, str: 20 },
+  },
+  {
+    name: 'Royal Velvet Paladin Coat',
+    type: 'gear',
+    slot: 'upper',
+    rarity: 'Epic',
+    description: 'Regal violet overcoat with gilded epaulets and silver trim.',
+    statBoost: { hp: 35, int: 15, str: 12 },
+  },
+  {
+    name: 'Cybernetic Nano-Armor Vest',
+    type: 'gear',
+    slot: 'upper',
+    rarity: 'Epic',
+    description: 'Weave of carbon nanotubes with self-repairing kinetic energy.',
+    statBoost: { hp: 40, agi: 16 },
+  },
+  {
+    name: 'Mage Arcane Silk Robe',
+    type: 'gear',
+    slot: 'upper',
+    rarity: 'Rare',
+    description: 'Spun from astral silkworms, vastly multiplying spellpower.',
+    statBoost: { int: 28, mp: 35 },
+  },
+  {
+    name: 'Chainmail of the Dawn Guard',
+    type: 'gear',
+    slot: 'upper',
+    rarity: 'Rare',
+    description: 'Interlocked steel rings blessed by cathedral wardens.',
+    statBoost: { hp: 28, str: 10 },
+  },
+  {
+    name: 'Shadow Ninja Shinobi Tunic',
+    type: 'gear',
+    slot: 'upper',
+    rarity: 'Rare',
+    description: 'Silent midnight cotton built for swift acrobatic leaps.',
+    statBoost: { agi: 25, str: 8 },
+  },
+  {
+    name: 'Phoenix Feather Astral Garb',
+    type: 'gear',
+    slot: 'upper',
+    rarity: 'Legendary',
+    description: 'Warm glowing feathers that resurrect fallen habit flames.',
+    statBoost: { hp: 45, int: 25, mp: 30 },
+  },
+
+  // --- LOWER BODY (Lower Slot) ---
+  {
+    name: 'Valorous Paladin Greaves',
+    type: 'gear',
+    slot: 'lower',
+    rarity: 'Epic',
+    description: 'Heavy plate armor greaves blessed by the dawn order.',
+    statBoost: { hp: 30, str: 12 },
+  },
+  {
+    name: 'Boots of the Swift Falcon',
+    type: 'gear',
+    slot: 'lower',
+    rarity: 'Rare',
+    description: 'Enchanted winged boots that grant lightning check-in speed.',
+    statBoost: { agi: 26 },
+  },
+  {
+    name: 'Shadow Silk Hakama Trousers',
+    type: 'gear',
+    slot: 'lower',
+    rarity: 'Rare',
+    description: 'Pleated midnight silk allowing silent fluid combat movements.',
+    statBoost: { agi: 22, int: 8 },
+  },
+  {
+    name: 'Dragonhide Reinforced Leggings',
+    type: 'gear',
+    slot: 'lower',
+    rarity: 'Legendary',
+    description: 'Sturdy beast hide impervious to exhaustion and laziness.',
+    statBoost: { hp: 35, str: 18, agi: 14 },
+  },
+  {
+    name: 'Heavy Steel Fortress Sollerets',
+    type: 'gear',
+    slot: 'lower',
+    rarity: 'Uncommon',
+    description: 'Ironclad footwear anchored for steady ground balance.',
+    statBoost: { hp: 20, str: 10 },
+  },
+
+  // --- BACK GEAR (Back Slot) ---
+  {
+    name: 'Shadow Dragon Wings',
+    type: 'gear',
+    slot: 'back',
+    rarity: 'Legendary',
+    description: 'Obsidian dragon wings that flutter with cosmic energy.',
+    statBoost: { str: 15, agi: 22 },
+  },
+  {
+    name: 'Archangel Golden Wings',
+    type: 'gear',
+    slot: 'back',
+    rarity: 'Legendary',
+    description: 'Magnificent six-winged seraph plumes radiating divine grace.',
+    statBoost: { int: 25, agi: 25, hp: 30 },
+  },
+  {
+    name: 'Cloak of the Midnight Raven',
+    type: 'gear',
+    slot: 'back',
+    rarity: 'Epic',
+    description: 'Feathered midnight cloak that billows with starry mist.',
+    statBoost: { agi: 20, int: 15 },
+  },
+  {
+    name: 'Crimson Royal Warlord Cape',
+    type: 'gear',
+    slot: 'back',
+    rarity: 'Rare',
+    description: 'Heavy scarlet velvet emblazoned with a golden lion sigil.',
+    statBoost: { str: 18, hp: 15 },
+  },
+  {
+    name: 'Cybernetic Thruster Jetpack',
+    type: 'gear',
+    slot: 'back',
+    rarity: 'Epic',
+    description: 'Dual violet plasma thrusters for rapid task completion.',
+    statBoost: { agi: 28 },
+  },
+  {
+    name: 'Glacial Aurora Frost Cape',
+    type: 'gear',
+    slot: 'back',
+    rarity: 'Rare',
+    description: 'Woven with northern light aurora ribbons that cool burnout.',
+    statBoost: { int: 18, mp: 20 },
+  },
+
+  // --- SHIELDS & OFF-HAND (Left Slot) ---
+  {
+    name: 'Cybernetic Aegis Shield',
+    type: 'gear',
+    slot: 'left',
+    rarity: 'Epic',
+    description: 'A forcefield shield pulsing with electric violet barriers.',
+    statBoost: { hp: 40, str: 10 },
+  },
+  {
+    name: 'Tower Shield of the Mountain King',
+    type: 'gear',
+    slot: 'left',
+    rarity: 'Legendary',
+    description: 'Granite-infused shield that blocks all procrastination attacks.',
+    statBoost: { hp: 55, str: 15 },
+  },
+  {
+    name: 'Spellbook of Ancient Runes',
+    type: 'gear',
+    slot: 'left',
+    rarity: 'Epic',
+    description: 'Tome containing lost cantrips to auto-restore daily streaks.',
+    statBoost: { int: 32, mp: 40 },
+  },
+  {
+    name: 'Mirror Shield of Truth',
+    type: 'gear',
+    slot: 'left',
+    rarity: 'Rare',
+    description: 'Polished silver reflects fatigue and boosts mental focus.',
+    statBoost: { hp: 25, int: 12 },
+  },
+  {
+    name: 'Emerald Serpent Soul-Orb',
+    type: 'gear',
+    slot: 'left',
+    rarity: 'Epic',
+    description: 'Hovering green orb channeling vitality to the hero.',
+    statBoost: { hp: 30, int: 20, mp: 25 },
+  },
+
+  // --- PET EGGS & POTIONS ---
+  {
+    name: 'Golden Dragon Egg',
+    type: 'egg',
+    rarity: 'Legendary',
+    description: 'A warm dragon egg with glistening golden scales.',
+  },
+  {
+    name: 'Baby Tiger Egg',
+    type: 'egg',
+    rarity: 'Epic',
+    description: 'A striped egg with a fiery spirit.',
+  },
+  {
+    name: 'Shadow Wolf Egg',
+    type: 'egg',
+    rarity: 'Epic',
+    description: 'A dark obsidian egg that hums with pack loyalty.',
+  },
+  {
+    name: 'Cosmic Star Fox Egg',
+    type: 'egg',
+    rarity: 'Legendary',
+    description: 'An egg reflecting distant nebulas and starlight.',
+  },
+  {
+    name: 'Bamboo Panda Egg',
+    type: 'egg',
+    rarity: 'Rare',
+    description: 'A peaceful egg nestled in sweet bamboo shoots.',
+  },
+  {
+    name: 'Rainbow Hatching Potion',
+    type: 'potion',
+    rarity: 'Legendary',
+    description: 'Hatched pet sparkles with prismatic rainbow aura.',
+  },
+  {
+    name: 'Golden Hatching Potion',
+    type: 'potion',
+    rarity: 'Epic',
+    description: 'Combines with any egg to hatch a radiant Golden Pet.',
+  },
+  {
+    name: 'Obsidian Shadow Potion',
+    type: 'potion',
+    rarity: 'Epic',
+    description: 'Infuses pet with stealthy shadow armor.',
+  },
+
+  // --- CONSUMABLES & FOOD ---
   {
     name: 'Resurrection Card',
     type: 'consumable',
@@ -256,48 +631,23 @@ const CHEST_LOOT_POOL: Omit<InventoryItem, 'id' | 'quantity'>[] = [
     statBoost: { mp: 40 },
   },
   {
-    name: 'Baby Tiger Egg',
-    type: 'egg',
-    rarity: 'Epic',
-    description: 'A striped egg with a fiery spirit.',
-  },
-  {
-    name: 'Rainbow Hatching Potion',
-    type: 'potion',
+    name: 'Grand Elixir of Immortality',
+    type: 'consumable',
     rarity: 'Legendary',
-    description: 'Hatched pet sparkles with prismatic aura.',
+    description: 'Instantly restores full 50 HP and 100 MP!',
+    statBoost: { hp: 50, mp: 100 },
   },
   {
-    name: 'Crown of Celestial Honor',
-    type: 'gear',
-    slot: 'head',
-    rarity: 'Legendary',
-    description: 'Gleaming golden crown worn by the realm champion.',
-    statBoost: { str: 20, int: 25, agi: 15 },
+    name: 'Golden Clover of Fortune',
+    type: 'consumable',
+    rarity: 'Uncommon',
+    description: 'Doubles all Gold and XP earned for the next 24 hours.',
   },
   {
-    name: 'Cybernetic Aegis Shield',
-    type: 'gear',
-    slot: 'left',
-    rarity: 'Epic',
-    description: 'A forcefield shield pulsing with electric violet barriers.',
-    statBoost: { hp: 40, str: 10 },
-  },
-  {
-    name: 'Archmage Staff of Whispers',
-    type: 'gear',
-    slot: 'right',
-    rarity: 'Epic',
-    description: 'Staff embedded with a sapphire soul-stone.',
-    statBoost: { int: 35 },
-  },
-  {
-    name: 'Phantom Assassin Cloak',
-    type: 'gear',
-    slot: 'back',
-    rarity: 'Rare',
-    description: 'Weaved from midnight silk, granting immense agility.',
-    statBoost: { agi: 18 },
+    name: 'Royal Honey Treat',
+    type: 'food',
+    rarity: 'Uncommon',
+    description: 'Delicious treat that raises companion pet affection by +25%!',
   },
 ];
 
@@ -489,15 +839,18 @@ export async function unboxFreeChest(): Promise<{
     quantity: 1,
   };
 
-  const existingIdx = current.items.findIndex(
-    (it) => it.name === newItem.name && it.type === newItem.type
-  );
-
   let updatedItems: InventoryItem[];
-  if (existingIdx >= 0) {
-    updatedItems = current.items.map((it, idx) =>
-      idx === existingIdx ? { ...it, quantity: it.quantity + 1 } : it
+  if (newItem.type === 'consumable' || newItem.type === 'food') {
+    const existingIdx = current.items.findIndex(
+      (it) => it.name === newItem.name && it.type === newItem.type
     );
+    if (existingIdx >= 0) {
+      updatedItems = current.items.map((it, idx) =>
+        idx === existingIdx ? { ...it, quantity: it.quantity + 1 } : it
+      );
+    } else {
+      updatedItems = [newItem, ...current.items];
+    }
   } else {
     updatedItems = [newItem, ...current.items];
   }
