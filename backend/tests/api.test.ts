@@ -39,6 +39,7 @@ describe('StreakUp Backend API', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+    delete process.env.BREVO_API_KEY;
     delete process.env.SMTP_HOST;
     delete process.env.SMTP_PORT;
     delete process.env.SMTP_USER;
@@ -279,6 +280,8 @@ describe('StreakUp Backend API', () => {
     });
 
     it('returns 503 when SMTP is not configured and handles full reset flow when configured', async () => {
+      delete process.env.BREVO_API_KEY;
+      delete process.env.SMTP_HOST;
       const reg = await registerAndGetAuth();
       const oldToken = reg.body.token;
 
