@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +12,10 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  LoadingState,
+  LoginLoadingOverlay,
+} from '../../components/LoginLoadingOverlay';
 import { Colors, Radii, Spacing } from '../../components/Theme';
 import { useAuth } from '../../services/authContext';
 
@@ -25,6 +28,7 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loadingState, setLoadingState] = useState<LoadingState>('initial');
 
   async function handleLogin() {
     const trimmedEmail = email.trim().toLowerCase();
@@ -39,17 +43,28 @@ export default function LoginScreen() {
 
     setError(null);
     setIsSubmitting(true);
+    setLoadingState('authenticating');
     try {
-      await login(trimmedEmail, password);
+      // Switch to "loading your progress" just before the auth call resolves
+      // so users see the state change before navigating away.
+      const loginPromise = login(trimmedEmail, password);
+      // After a brief moment show the data-loading state
+      const stateTimer = setTimeout(() => setLoadingState('loading'), 1200);
+      await loginPromise;
+      clearTimeout(stateTimer);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to log in');
     } finally {
       setIsSubmitting(false);
+      setLoadingState('initial');
     }
   }
 
   return (
     <SafeAreaView style={styles.screen}>
+      {/* Full-screen RPG loading overlay — rendered via Modal above everything */}
+      <LoginLoadingOverlay visible={isSubmitting} state={loadingState} />
+
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flex}
@@ -123,14 +138,10 @@ export default function LoginScreen() {
               style={({ pressed }) => [
                 styles.submitBtn,
                 pressed && { opacity: 0.9 },
-                isSubmitting && { opacity: 0.65 },
+                isSubmitting && { opacity: 0.55 },
               ]}
             >
-              {isSubmitting ? (
-                <ActivityIndicator color={Colors.textPrimary} />
-              ) : (
-                <Text style={styles.submitText}>Login</Text>
-              )}
+              <Text style={styles.submitText}>Login</Text>
             </Pressable>
 
             <View style={styles.footerRow}>
