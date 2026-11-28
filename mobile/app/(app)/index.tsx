@@ -15,6 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HabitCard } from '../../components/HabitCard';
 import { LevelUpBanner } from '../../components/LevelUpBanner';
+import { RankInfoModal } from '../../components/RankInfoModal';
+import { getLeagueRank } from '../../components/RankSystem';
 import { RpgCharacter } from '../../components/RpgCharacter';
 import { Colors, Radii, Spacing } from '../../components/Theme';
 import { XpProgressBar } from '../../components/XpProgressBar';
@@ -49,6 +51,7 @@ export default function DashboardScreen() {
   const [isCompleting, setIsCompleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [celebrationCount, setCelebrationCount] = useState(0);
+  const [isRankModalOpen, setIsRankModalOpen] = useState(false);
   const [levelUpState, setLevelUpState] = useState<{
     visible: boolean;
     newLevel: number;
@@ -222,6 +225,7 @@ export default function DashboardScreen() {
   const level = progress?.currentLevel ?? 1;
   const stage = progress?.characterStage ?? 'Beginner';
   const completedToday = Boolean(activeHabit?.completedToday);
+  const league = getLeagueRank(level);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -253,7 +257,18 @@ export default function DashboardScreen() {
               <Text style={styles.profileName} numberOfLines={1}>
                 {user?.fullName ?? 'Adventurer'}
               </Text>
-              <Text style={styles.profileSub}>{stage} Rank</Text>
+              <Pressable
+                onPress={() => setIsRankModalOpen(true)}
+                style={styles.rankPill}
+                hitSlop={6}
+              >
+                <Text style={[styles.profileSub, { color: league.accentColor }]}>
+                  {league.crestEmoji} {league.name}
+                </Text>
+                <View style={[styles.infoCircle, { backgroundColor: league.accentColor }]}>
+                  <Text style={styles.infoCircleText}>!</Text>
+                </View>
+              </Pressable>
             </View>
           </View>
 
@@ -302,6 +317,7 @@ export default function DashboardScreen() {
             stage={stage}
             level={level}
             celebrationTrigger={celebrationCount}
+            onPressRank={() => setIsRankModalOpen(true)}
           />
 
           <View style={styles.divider} />
@@ -362,6 +378,12 @@ export default function DashboardScreen() {
         stage={stage}
         evolved={levelUpState.evolved}
         onDismiss={() => setLevelUpState((s) => ({ ...s, visible: false }))}
+      />
+
+      <RankInfoModal
+        visible={isRankModalOpen}
+        currentLevel={level}
+        onClose={() => setIsRankModalOpen(false)}
       />
     </SafeAreaView>
   );
@@ -434,8 +456,25 @@ const styles = StyleSheet.create({
   profileSub: {
     color: Colors.lightViolet,
     fontSize: 12,
-    fontWeight: '600',
-    marginTop: 1,
+    fontWeight: '700',
+  },
+  rankPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  infoCircle: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoCircleText: {
+    color: '#100B1F',
+    fontSize: 9,
+    fontWeight: '900',
   },
   settingsBtn: {
     padding: 8,

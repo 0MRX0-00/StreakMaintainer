@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Image,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -17,6 +18,7 @@ interface RpgCharacterProps {
   level: number;
   celebrationTrigger?: number;
   avatar?: AvatarGender;
+  onPressRank?: () => void;
 }
 
 const AVATAR_IMAGES = {
@@ -66,6 +68,7 @@ export function RpgCharacter({
   level,
   celebrationTrigger = 0,
   avatar,
+  onPressRank,
 }: RpgCharacterProps) {
   const { selectedAvatar } = useAuth();
   const currentAvatar: AvatarGender = avatar || selectedAvatar || 'male';
@@ -141,17 +144,23 @@ export function RpgCharacter({
 
   return (
     <View style={styles.container}>
-      {/* Stage Badge */}
-      <View
-        style={[
+      {/* Stage Badge with CoC-style '!' rank info button */}
+      <Pressable
+        onPress={onPressRank}
+        disabled={!onPressRank}
+        style={({ pressed }) => [
           styles.stageBadge,
           { backgroundColor: meta.badgeBg, borderColor: meta.badgeBorder },
+          pressed && { opacity: 0.8 },
         ]}
       >
         <Text style={[styles.stageBadgeText, { color: meta.accentColor }]}>
           {stage.toUpperCase()} • {meta.rangeLabel}
         </Text>
-      </View>
+        <View style={[styles.infoExclamation, { backgroundColor: meta.accentColor }]}>
+          <Text style={styles.infoExclamationText}>!</Text>
+        </View>
+      </Pressable>
 
       {/* 3D Character Avatar Container with Float & Pulse */}
       <Animated.View
@@ -207,7 +216,11 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   stageBadge: {
-    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 12,
+    paddingRight: 8,
     paddingVertical: 5,
     borderRadius: Radii.full,
     borderWidth: 1,
@@ -217,6 +230,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1,
+  },
+  infoExclamation: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoExclamationText: {
+    color: '#100B1F',
+    fontSize: 10,
+    fontWeight: '900',
   },
   avatarWrap: {
     alignItems: 'center',
