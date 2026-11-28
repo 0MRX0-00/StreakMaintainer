@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
+import { Habit } from '../models/Habit';
 import { IProgress, Progress } from '../models/Progress';
 import { ApiError } from '../utils/ApiError';
 import { getDayContext, resolveTimezone } from './dateService';
+import { HabitDTO, getHabits } from './habitService';
 
 export const XP_PER_COMPLETION = 10;
 export const XP_PER_LEVEL = 100;
@@ -9,6 +11,7 @@ export const XP_PER_LEVEL = 100;
 export type CharacterStage = 'Beginner' | 'Apprentice' | 'Warrior';
 
 export interface ProgressDTO {
+  habits: HabitDTO[];
   habitName: string | null;
   currentStreak: number;
   longestStreak: number;
@@ -27,6 +30,7 @@ export interface ProgressDTO {
 
 export interface CompleteProgressResult {
   progress: ProgressDTO;
+  completedHabitId: string;
   xpAwarded: number;
   leveledUp: boolean;
   previousLevel: number;
@@ -44,6 +48,7 @@ export function getCharacterStage(level: number): CharacterStage {
 
 function toProgressDTO(
   progress: IProgress,
+  habits: HabitDTO[],
   todayKey: string,
   yesterdayKey: string
 ): ProgressDTO {
@@ -54,7 +59,8 @@ function toProgressDTO(
   const currentLevel = calculateLevel(progress.totalXp);
 
   return {
-    habitName: progress.habitName,
+    habits,
+    habitName: habits[0]?.name ?? null,
     currentStreak: effectiveCurrentStreak,
     longestStreak: progress.longestStreak,
     totalXp: progress.totalXp,
@@ -89,19 +95,40 @@ export async function getProgress(
     });
   }
 
-  return toProgressDTO(progress, todayKey, yesterdayKey);
+  const habits = await getHabits(userId, tz, now);
+  return toProgressDTO(progress, habits, todayKey, yesterdayKey);
 }
 
 export async function completeDailyHabit(
   userId: string,
   timezone?: string,
-  now?: Date
+  now?: Date,
+  habitId?: string
 ): Promise<CompleteProgressResult> {
   const tz = resolveTimezone(timezone);
   const { utcDate, todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
-  const nextStreakExpr = {
+  let targetHabitId: mongoose.Types.ObjectId;
+  if (habitId) {
+    if (!mongoose.Types.ObjectId.isValid(habitId)) {
+      throw new ApiError(400, 'Invalid habit ID');
+    }
+    targetHabitId = new mongoose.Types.ObjectId(habitId);
+  } else {
+    const firstHabit = await Habit.findOne({ userId: objectUserId }).sort({
+      createdAt: 1,
+    });
+    if (!firstHabit) {
+      throw new ApiError(
+        400,
+        'Please create a daily habit before marking it as done.'
+      );
+    }
+    targetHabitId = firstHabit._id;
+  }
+
+  const nextHabitStreakExpr = {
     $cond: {
       if: { $eq: ['$lastCompletedDayKey', yesterdayKey] },
       then: { $add: ['$currentStreak', 1] },
@@ -109,21 +136,68 @@ export async function completeDailyHabit(
     },
   };
 
-  const nextTotalXpExpr = { $add: ['$totalXp', XP_PER_COMPLETION] };
-
-  // Atomic conditional update prevents duplicate XP/streak awards on concurrent requests
-  const updated = await Progress.findOneAndUpdate(
+  // Atomic conditional update per habit prevents duplicate XP/streak awards on concurrent requests
+  const updatedHabit = await Habit.findOneAndUpdate(
     {
+      _id: targetHabitId,
       userId: objectUserId,
-      habitName: { $type: 'string', $ne: '' },
       lastCompletedDayKey: { $ne: todayKey },
     },
     [
       {
         $set: {
-          currentStreak: nextStreakExpr,
+          currentStreak: nextHabitStreakExpr,
           longestStreak: {
-            $max: ['$longestStreak', nextStreakExpr],
+            $max: ['$longestStreak', nextHabitStreakExpr],
+          },
+          lastCompletedDate: utcDate,
+          lastCompletedDayKey: todayKey,
+          timezone: tz,
+          updatedAt: utcDate,
+        },
+      },
+    ],
+    { new: true }
+  );
+
+  if (!updatedHabit) {
+    const existingHabit = await Habit.findOne({
+      _id: targetHabitId,
+      userId: objectUserId,
+    });
+    if (!existingHabit) {
+      throw new ApiError(404, 'Daily habit not found.');
+    }
+    if (existingHabit.lastCompletedDayKey === todayKey) {
+      throw new ApiError(409, 'This habit is already completed today.');
+    }
+    throw new ApiError(500, 'Could not complete daily habit.');
+  }
+
+  const nextGlobalStreakExpr = {
+    $cond: {
+      if: { $eq: ['$lastCompletedDayKey', todayKey] },
+      then: '$currentStreak',
+      else: {
+        $cond: {
+          if: { $eq: ['$lastCompletedDayKey', yesterdayKey] },
+          then: { $add: ['$currentStreak', 1] },
+          else: 1,
+        },
+      },
+    },
+  };
+
+  const nextTotalXpExpr = { $add: ['$totalXp', XP_PER_COMPLETION] };
+
+  const updatedProgress = await Progress.findOneAndUpdate(
+    { userId: objectUserId },
+    [
+      {
+        $set: {
+          currentStreak: nextGlobalStreakExpr,
+          longestStreak: {
+            $max: ['$longestStreak', nextGlobalStreakExpr],
           },
           totalXp: nextTotalXpExpr,
           currentLevel: {
@@ -143,29 +217,17 @@ export async function completeDailyHabit(
         },
       },
     ],
-    { new: true }
+    { new: true, upsert: true }
   );
 
-  if (!updated) {
-    const existing = await Progress.findOne({ userId: objectUserId });
-    if (!existing || !existing.habitName) {
-      throw new ApiError(
-        400,
-        'Please create a daily habit before marking it as done.'
-      );
-    }
-    if (existing.lastCompletedDayKey === todayKey) {
-      throw new ApiError(409, 'Daily habit already completed today.');
-    }
-    throw new ApiError(500, 'Could not complete daily habit.');
-  }
-
-  const previousTotalXp = updated.totalXp - XP_PER_COMPLETION;
+  const previousTotalXp = updatedProgress.totalXp - XP_PER_COMPLETION;
   const previousLevel = calculateLevel(previousTotalXp);
-  const dto = toProgressDTO(updated, todayKey, yesterdayKey);
+  const habits = await getHabits(userId, tz, now);
+  const dto = toProgressDTO(updatedProgress, habits, todayKey, yesterdayKey);
 
   return {
     progress: dto,
+    completedHabitId: updatedHabit._id.toString(),
     xpAwarded: XP_PER_COMPLETION,
     leveledUp: dto.currentLevel > previousLevel,
     previousLevel,

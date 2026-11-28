@@ -14,6 +14,8 @@ router.use(requireAuth);
 router.get('/', handleGetHabit);
 router.post('/', handleCreateHabit);
 router.put('/', handleUpdateHabit);
+router.put('/:id', handleUpdateHabit);
 router.delete('/', handleDeleteHabit);
+router.delete('/:id', handleDeleteHabit);
 
 export default router;

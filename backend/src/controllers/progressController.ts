@@ -33,7 +33,14 @@ export async function handleCompleteProgress(
 ): Promise<void> {
   try {
     if (!req.userId) throw new ApiError(401, 'Unauthorized');
-    const result = await completeDailyHabit(req.userId, extractTimezone(req));
+    const habitId =
+      req.body && typeof req.body.habitId === 'string' ? req.body.habitId : undefined;
+    const result = await completeDailyHabit(
+      req.userId,
+      extractTimezone(req),
+      undefined,
+      habitId
+    );
     res.status(200).json(result);
   } catch (err) {
     next(err);

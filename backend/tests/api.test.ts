@@ -120,7 +120,7 @@ describe('StreakUp Backend API', () => {
   });
 
   describe('Habit Management & User Isolation', () => {
-    it('creates, edits, retrieves, and deletes one daily habit while blocking multiple habits', async () => {
+    it('creates, edits, retrieves, and deletes multiple daily habits', async () => {
       const reg = await registerAndGetAuth();
       const token = reg.body.token;
 
@@ -128,38 +128,42 @@ describe('StreakUp Backend API', () => {
         .get('/api/habit')
         .set('Authorization', `Bearer ${token}`);
       expect(emptyRes.status).toBe(200);
-      expect(emptyRes.body.habit).toBeNull();
+      expect(emptyRes.body.habits).toEqual([]);
 
-      const createRes = await request(app)
+      const createRes1 = await request(app)
         .post('/api/habit')
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Solve one LeetCode problem' });
-      expect(createRes.status).toBe(201);
-      expect(createRes.body.habit.name).toBe('Solve one LeetCode problem');
+      expect(createRes1.status).toBe(201);
+      expect(createRes1.body.habit.name).toBe('Solve one LeetCode problem');
 
-      // Cannot create a second habit
-      const secondRes = await request(app)
+      const createRes2 = await request(app)
         .post('/api/habit')
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Study for 30 minutes' });
-      expect(secondRes.status).toBe(409);
+      expect(createRes2.status).toBe(201);
+      expect(createRes2.body.habit.name).toBe('Study for 30 minutes');
+
+      const habitId1 = createRes1.body.habit.id;
+      const habitId2 = createRes2.body.habit.id;
 
       const editRes = await request(app)
-        .put('/api/habit')
+        .put(`/api/habit/${habitId1}`)
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Study for 45 minutes' });
       expect(editRes.status).toBe(200);
       expect(editRes.body.habit.name).toBe('Study for 45 minutes');
 
       const delRes = await request(app)
-        .delete('/api/habit')
+        .delete(`/api/habit/${habitId2}`)
         .set('Authorization', `Bearer ${token}`);
       expect(delRes.status).toBe(200);
 
       const afterDel = await request(app)
         .get('/api/habit')
         .set('Authorization', `Bearer ${token}`);
-      expect(afterDel.body.habit).toBeNull();
+      expect(afterDel.body.habits).toHaveLength(1);
+      expect(afterDel.body.habits[0].name).toBe('Study for 45 minutes');
     });
 
     it('isolates data completely between different users', async () => {

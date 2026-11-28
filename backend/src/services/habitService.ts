@@ -1,9 +1,16 @@
 import mongoose from 'mongoose';
+import { Habit, IHabit } from '../models/Habit';
 import { Progress } from '../models/Progress';
 import { ApiError } from '../utils/ApiError';
+import { getDayContext, resolveTimezone } from './dateService';
 
 export interface HabitDTO {
+  id: string;
   name: string;
+  currentStreak: number;
+  longestStreak: number;
+  completedToday: boolean;
+  lastCompletedDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,103 +29,151 @@ function validateHabitName(rawName: unknown): string {
   return trimmed;
 }
 
-export async function getHabit(userId: string): Promise<HabitDTO | null> {
-  const progress = await Progress.findOne({
-    userId: new mongoose.Types.ObjectId(userId),
-  });
-  if (!progress || !progress.habitName) {
-    return null;
-  }
+export function toHabitDTO(
+  habit: IHabit,
+  todayKey: string,
+  yesterdayKey: string
+): HabitDTO {
+  const completedToday = habit.lastCompletedDayKey === todayKey;
+  const isStreakActive =
+    completedToday || habit.lastCompletedDayKey === yesterdayKey;
+
   return {
-    name: progress.habitName,
-    createdAt: progress.createdAt,
-    updatedAt: progress.updatedAt,
+    id: habit._id.toString(),
+    name: habit.name,
+    currentStreak: isStreakActive ? habit.currentStreak : 0,
+    longestStreak: habit.longestStreak,
+    completedToday,
+    lastCompletedDate: habit.lastCompletedDate,
+    createdAt: habit.createdAt,
+    updatedAt: habit.updatedAt,
   };
 }
 
-export async function createHabit(userId: string, rawName: unknown): Promise<HabitDTO> {
-  const name = validateHabitName(rawName);
-  const objectUserId = new mongoose.Types.ObjectId(userId);
+/**
+ * Migrates any legacy single habit stored on Progress.habitName into the Habit collection.
+ */
+async function migrateLegacyHabitIfNeeded(
+  objectUserId: mongoose.Types.ObjectId
+): Promise<void> {
+  const existingCount = await Habit.countDocuments({ userId: objectUserId });
+  if (existingCount > 0) return;
 
-  const updated = await Progress.findOneAndUpdate(
-    {
+  const progress = await Progress.findOne({ userId: objectUserId });
+  if (progress && progress.habitName) {
+    await Habit.create({
       userId: objectUserId,
-      $or: [{ habitName: null }, { habitName: '' }],
-    },
-    {
-      $set: { habitName: name },
-    },
-    { new: true }
-  );
-
-  if (updated) {
-    return {
-      name: updated.habitName!,
-      createdAt: updated.createdAt,
-      updatedAt: updated.updatedAt,
-    };
-  }
-
-  const existing = await Progress.findOne({ userId: objectUserId });
-  if (!existing) {
-    const created = await Progress.create({
-      userId: objectUserId,
-      habitName: name,
+      name: progress.habitName,
+      currentStreak: progress.currentStreak,
+      longestStreak: progress.longestStreak,
+      lastCompletedDate: progress.lastCompletedDate,
+      lastCompletedDayKey: progress.lastCompletedDayKey,
+      timezone: progress.timezone,
     });
-    return {
-      name: created.habitName!,
-      createdAt: created.createdAt,
-      updatedAt: created.updatedAt,
-    };
+    await Progress.updateOne(
+      { _id: progress._id },
+      { $set: { habitName: null } }
+    );
   }
-
-  throw new ApiError(409, 'You already have a daily habit. Edit or delete it first.');
 }
 
-export async function updateHabit(userId: string, rawName: unknown): Promise<HabitDTO> {
+export async function getHabits(
+  userId: string,
+  timezone?: string,
+  now?: Date
+): Promise<HabitDTO[]> {
+  const tz = resolveTimezone(timezone);
+  const { todayKey, yesterdayKey } = getDayContext(tz, now);
+  const objectUserId = new mongoose.Types.ObjectId(userId);
+
+  await migrateLegacyHabitIfNeeded(objectUserId);
+
+  const habits = await Habit.find({ userId: objectUserId }).sort({ createdAt: 1 });
+  return habits.map((h) => toHabitDTO(h, todayKey, yesterdayKey));
+}
+
+export async function createHabit(
+  userId: string,
+  rawName: unknown,
+  timezone?: string,
+  now?: Date
+): Promise<HabitDTO> {
   const name = validateHabitName(rawName);
+  const tz = resolveTimezone(timezone);
+  const { todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
-  const updated = await Progress.findOneAndUpdate(
-    {
-      userId: objectUserId,
-      habitName: { $type: 'string', $ne: '' },
-    },
-    {
-      $set: { habitName: name },
-    },
-    { new: true }
-  );
+  await migrateLegacyHabitIfNeeded(objectUserId);
 
-  if (!updated || !updated.habitName) {
-    throw new ApiError(404, 'No daily habit found. Create one first.');
-  }
+  const habit = await Habit.create({
+    userId: objectUserId,
+    name,
+    timezone: tz,
+  });
 
-  return {
-    name: updated.habitName,
-    createdAt: updated.createdAt,
-    updatedAt: updated.updatedAt,
-  };
+  return toHabitDTO(habit, todayKey, yesterdayKey);
 }
 
-export async function deleteHabit(userId: string): Promise<void> {
+export async function updateHabit(
+  userId: string,
+  habitId: string | undefined,
+  rawName: unknown,
+  timezone?: string,
+  now?: Date
+): Promise<HabitDTO> {
+  const name = validateHabitName(rawName);
+  const tz = resolveTimezone(timezone);
+  const { todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
-  const updated = await Progress.findOneAndUpdate(
-    {
-      userId: objectUserId,
-      habitName: { $type: 'string', $ne: '' },
-    },
-    {
-      $set: {
-        habitName: null,
-        currentStreak: 0,
-      },
-    },
-    { new: true }
-  );
+  let updated: IHabit | null = null;
+  if (habitId) {
+    if (!mongoose.Types.ObjectId.isValid(habitId)) {
+      throw new ApiError(400, 'Invalid habit ID');
+    }
+    updated = await Habit.findOneAndUpdate(
+      { _id: new mongoose.Types.ObjectId(habitId), userId: objectUserId },
+      { $set: { name } },
+      { new: true }
+    );
+  } else {
+    updated = await Habit.findOneAndUpdate(
+      { userId: objectUserId },
+      { $set: { name } },
+      { new: true, sort: { createdAt: 1 } }
+    );
+  }
 
   if (!updated) {
-    throw new ApiError(404, 'No daily habit found to delete.');
+    throw new ApiError(404, 'Daily habit not found.');
+  }
+
+  return toHabitDTO(updated, todayKey, yesterdayKey);
+}
+
+export async function deleteHabit(
+  userId: string,
+  habitId: string | undefined
+): Promise<void> {
+  const objectUserId = new mongoose.Types.ObjectId(userId);
+
+  let deleted: IHabit | null = null;
+  if (habitId) {
+    if (!mongoose.Types.ObjectId.isValid(habitId)) {
+      throw new ApiError(400, 'Invalid habit ID');
+    }
+    deleted = await Habit.findOneAndDelete({
+      _id: new mongoose.Types.ObjectId(habitId),
+      userId: objectUserId,
+    });
+  } else {
+    deleted = await Habit.findOneAndDelete(
+      { userId: objectUserId },
+      { sort: { createdAt: 1 } }
+    );
+  }
+
+  if (!deleted) {
+    throw new ApiError(404, 'Daily habit not found.');
   }
 }

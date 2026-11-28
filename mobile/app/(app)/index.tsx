@@ -31,7 +31,7 @@ export default function DashboardScreen() {
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isCompleting, setIsCompleting] = useState(false);
+  const [completingHabitId, setCompletingHabitId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [celebrationCount, setCelebrationCount] = useState(0);
   const [levelUpState, setLevelUpState] = useState<{
@@ -79,31 +79,29 @@ export default function DashboardScreen() {
     await loadProgress(false);
   }
 
-  async function handleUpdateHabit(name: string) {
+  async function handleUpdateHabit(id: string, name: string) {
     if (!token) return;
-    await api.updateHabit(token, name);
+    await api.updateHabit(token, id, name);
     await loadProgress(false);
   }
 
-  async function handleDeleteHabit() {
+  async function handleDeleteHabit(id: string) {
     if (!token) return;
     try {
-      await api.deleteHabit(token);
+      await api.deleteHabit(token, id);
       await loadProgress(false);
     } catch (err) {
       handleApiError(err);
     }
   }
 
-  async function handleMarkDone() {
-    if (!token || !progress?.habitName || progress.completedToday || isCompleting) {
-      return;
-    }
-    setIsCompleting(true);
+  async function handleCompleteHabit(habitId: string) {
+    if (!token || completingHabitId) return;
+    setCompletingHabitId(habitId);
     setError(null);
     try {
-      const prevStage = progress.characterStage;
-      const result = await api.completeHabit(token);
+      const prevStage = progress?.characterStage ?? 'Beginner';
+      const result = await api.completeHabit(token, habitId);
       setProgress(result.progress);
       setCelebrationCount((c) => c + 1);
 
@@ -118,7 +116,7 @@ export default function DashboardScreen() {
       handleApiError(err);
       await loadProgress(false);
     } finally {
-      setIsCompleting(false);
+      setCompletingHabitId(null);
     }
   }
 
@@ -135,8 +133,6 @@ export default function DashboardScreen() {
   const longestStreak = progress?.longestStreak ?? 0;
   const level = progress?.currentLevel ?? 1;
   const stage = progress?.characterStage ?? 'Beginner';
-  const hasHabit = Boolean(progress?.habitName);
-  const completedToday = Boolean(progress?.completedToday);
 
   return (
     <LinearGradient colors={[Colors.bgDeep, Colors.bgMid]} style={styles.flex}>
@@ -191,7 +187,7 @@ export default function DashboardScreen() {
                 <Ionicons name="flame" size={28} color={Colors.accentFlame} />
               </View>
               <View>
-                <Text style={styles.streakLabel}>CURRENT STREAK</Text>
+                <Text style={styles.streakLabel}>DAILY STREAK</Text>
                 <Text style={styles.streakValue}>
                   {currentStreak} {currentStreak === 1 ? 'Day' : 'Days'}
                 </Text>
@@ -222,57 +218,15 @@ export default function DashboardScreen() {
             />
           </View>
 
-          {/* 4. Today's Habit */}
+          {/* 4. Multi-Habit Daily Tasks */}
           <HabitCard
-            habitName={progress?.habitName ?? null}
-            completedToday={completedToday}
+            habits={progress?.habits ?? []}
+            completingHabitId={completingHabitId}
             onCreateHabit={handleCreateHabit}
             onUpdateHabit={handleUpdateHabit}
             onDeleteHabit={handleDeleteHabit}
+            onCompleteHabit={handleCompleteHabit}
           />
-
-          {/* 5. Prominent "Mark as Done" Action */}
-          {hasHabit ? (
-            <Pressable
-              onPress={handleMarkDone}
-              disabled={completedToday || isCompleting}
-              style={({ pressed }) => [
-                styles.completeBtnWrap,
-                pressed && !completedToday && { transform: [{ scale: 0.985 }] },
-              ]}
-            >
-              <LinearGradient
-                colors={
-                  completedToday
-                    ? ['#166534', '#14532D']
-                    : [Colors.accentFlame, '#EA580C']
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.completeBtn}
-              >
-                {isCompleting ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <View style={styles.completeBtnContent}>
-                    <Ionicons
-                      name={completedToday ? 'checkmark-done-circle' : 'flash'}
-                      size={22}
-                      color="#FFFFFF"
-                    />
-                    <Text style={styles.completeBtnText}>
-                      {completedToday ? 'Completed Today' : 'Mark as Done'}
-                    </Text>
-                    {!completedToday ? (
-                      <View style={styles.xpChip}>
-                        <Text style={styles.xpChipText}>+10 XP</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                )}
-              </LinearGradient>
-            </Pressable>
-          ) : null}
         </ScrollView>
 
         <LevelUpBanner
@@ -439,37 +393,5 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: Colors.border,
     marginVertical: Spacing.sm,
-  },
-  completeBtnWrap: {
-    borderRadius: Radii.lg,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  completeBtn: {
-    paddingVertical: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  completeBtnContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  completeBtnText: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  xpChip: {
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: Radii.full,
-  },
-  xpChipText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
   },
 });

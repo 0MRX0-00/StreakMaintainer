@@ -15,12 +15,17 @@ export interface AuthResponse {
 }
 
 export interface HabitDTO {
+  id: string;
   name: string;
+  currentStreak: number;
+  longestStreak: number;
+  completedToday: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ProgressDTO {
+  habits: HabitDTO[];
   habitName: string | null;
   currentStreak: number;
   longestStreak: number;
@@ -39,6 +44,7 @@ export interface ProgressDTO {
 
 export interface CompleteProgressResponse {
   progress: ProgressDTO;
+  completedHabitId: string;
   xpAwarded: number;
   leveledUp: boolean;
   previousLevel: number;
@@ -76,7 +82,7 @@ async function apiRequest<T>(
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
 
   let response: Response;
   try {
@@ -144,7 +150,7 @@ export const api = {
   },
 
   getHabit(token: string) {
-    return apiRequest<{ habit: HabitDTO | null }>('/api/habit', {
+    return apiRequest<{ habits: HabitDTO[]; habit: HabitDTO | null }>('/api/habit', {
       method: 'GET',
       token,
     });
@@ -154,20 +160,20 @@ export const api = {
     return apiRequest<{ habit: HabitDTO }>('/api/habit', {
       method: 'POST',
       token,
-      body: { name },
+      body: { name, timezone: getDeviceTimezone() },
     });
   },
 
-  updateHabit(token: string, name: string) {
-    return apiRequest<{ habit: HabitDTO }>('/api/habit', {
+  updateHabit(token: string, id: string, name: string) {
+    return apiRequest<{ habit: HabitDTO }>(`/api/habit/${id}`, {
       method: 'PUT',
       token,
-      body: { name },
+      body: { name, timezone: getDeviceTimezone() },
     });
   },
 
-  deleteHabit(token: string) {
-    return apiRequest<{ message: string }>('/api/habit', {
+  deleteHabit(token: string, id: string) {
+    return apiRequest<{ message: string }>(`/api/habit/${id}`, {
       method: 'DELETE',
       token,
     });
@@ -181,11 +187,11 @@ export const api = {
     });
   },
 
-  completeHabit(token: string) {
+  completeHabit(token: string, habitId: string) {
     return apiRequest<CompleteProgressResponse>('/api/progress/complete', {
       method: 'POST',
       token,
-      body: { timezone: getDeviceTimezone() },
+      body: { habitId, timezone: getDeviceTimezone() },
     });
   },
 };
