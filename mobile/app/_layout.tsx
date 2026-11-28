@@ -56,7 +56,7 @@ function RootNavigationGuard() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ backgroundColor: Colors.background }}>
       <AuthProvider>
         <StatusBar style="light" />
         <RootNavigationGuard />
