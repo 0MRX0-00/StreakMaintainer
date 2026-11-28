@@ -4,7 +4,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PixelCrownIcon, PixelGemIcon, PixelHeartIcon } from './PixelIcons';
 import { getLeagueRank } from './RankSystem';
-import { Colors, Fonts } from './Theme';
+import { Colors, Fonts, Radii } from './Theme';
 
 interface PixelHudBarProps {
   level: number;
@@ -76,9 +76,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   hudItem: {
     flex: 1,
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   hudItemCenter: {
-    flex: 1.4,
+    flex: 1.2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -98,15 +98,15 @@ const styles = StyleSheet.create({
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#262038',
-    borderRadius: 6,
+    backgroundColor: Colors.surfaceRaised,
+    borderRadius: Radii.sm,
     borderWidth: 1,
-    borderColor: '#423B59',
+    borderColor: Colors.border,
   },
   hudText: {
     color: Colors.textPrimary,
     fontFamily: Fonts.pixel,
-    fontSize: 15,
+    fontSize: 14,
   },
   rankTag: {
     flexDirection: 'row',
@@ -114,26 +114,27 @@ const styles = StyleSheet.create({
     gap: 3,
     backgroundColor: Colors.cardBackground,
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    borderRadius: Radii.xs,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
     marginLeft: 2,
   },
   rankTagText: {
-    fontSize: 11,
+    fontSize: 10,
+    fontFamily: Fonts.pixel,
   },
   infoDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: Colors.gold,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   infoDotText: {
-    color: '#181622',
+    color: '#FFF',
     fontFamily: Fonts.pixelBold,
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: 8,
+    lineHeight: 10,
   },
 });

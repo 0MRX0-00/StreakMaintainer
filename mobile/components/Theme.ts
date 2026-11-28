@@ -1,23 +1,23 @@
 // StreakUp — Habicat-Inspired Pixel-Art RPG Theme System
 export const Colors = {
-  // Core dark backgrounds (exact matte charcoal-violet from reference)
-  background: '#181622',
-  secondaryBackground: '#1E1B2B',
-  cardBackground: '#242132',
-  surfaceRaised: '#2D2940',
+  // Core dark backgrounds (exact matte charcoal-violet from Habicat reference)
+  background: '#181524',
+  secondaryBackground: '#1E1B2C',
+  cardBackground: '#242035',
+  surfaceRaised: '#2C283E',
   bannerIndigoTop: '#24294D',
   bannerIndigoBottom: '#1C1A2B',
 
-  // Violet spectrum
+  // Violet & Accent Spectrum
   primary: '#8B5CF6',
   deepViolet: '#6D28D9',
   lightViolet: '#A78BFA',
   accentViolet: '#9353FF',
 
   // Text
-  textPrimary: '#F4F3F8',
-  textSecondary: '#8F8B9F',
-  textMuted: '#635E74',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#9692A8',
+  textMuted: '#68637E',
 
   // Semantic & RPG HUD colors
   success: '#22C55E',
@@ -32,23 +32,23 @@ export const Colors = {
   gold: '#F5C542',
   goldSoft: 'rgba(245, 197, 66, 0.16)',
   heartRed: '#EF4444',
-  gemCyan: '#22D3EE',
+  gemCyan: '#38BDF8',
   pawPink: '#EC4899',
 
   // Borders & surfaces
-  border: '#332F44',
-  divider: '#2E2A3E',
+  border: '#35304B',
+  divider: '#2A263C',
   borderActive: '#8B5CF6',
   borderSuccess: 'rgba(34, 197, 94, 0.4)',
-  mutedSurface: '#2A2639',
+  mutedSurface: '#262238',
   primarySoft: 'rgba(139, 92, 246, 0.16)',
   primaryMid: 'rgba(139, 92, 246, 0.28)',
-  trackBg: '#171421',
-  trackBorder: '#3F3A52',
+  trackBg: '#191726',
+  trackBorder: '#35304B',
 
-  // Legacy aliases kept for compatibility
-  statBg: '#242132',
-  questBg: '#1E1B2B',
+  // Legacy aliases
+  statBg: '#242035',
+  questBg: '#1E1B2C',
 } as const;
 
 export const Fonts = {
@@ -61,16 +61,16 @@ export const Spacing = {
   xs: 4,
   sm: 8,
   md: 14,
-  lg: 20,
-  xl: 28,
+  lg: 18,
+  xl: 24,
 } as const;
 
 export const Radii = {
   xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 14,
-  xl: 18,
+  sm: 6,
+  md: 10,
+  lg: 12,
+  xl: 16,
   full: 999,
 } as const;
 

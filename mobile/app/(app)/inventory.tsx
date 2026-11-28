@@ -202,14 +202,6 @@ export default function InventoryScreen() {
         </View>
       </View>
 
-      {/* Free Lifetime VIP Banner */}
-      <View style={styles.freeVipTag}>
-        <Ionicons name="sparkles" size={13} color="#FBBF24" />
-        <Text style={styles.freeVipTagText}>
-          HABITICA REA VIP UNLOCKED · ALL PETS, GEAR & UNBOXING 100% FREE
-        </Text>
-      </View>
-
       {toastMessage ? (
         <View style={styles.toast}>
           <Text style={styles.toastText}>{toastMessage}</Text>
@@ -815,21 +807,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   tabChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: Radii.sm,
-    backgroundColor: '#1E1B2B',
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: 'transparent',
   },
   tabChipActive: {
-    backgroundColor: '#8B5CF6',
-    borderColor: '#A78BFA',
+    backgroundColor: Colors.primary,
   },
   tabChipText: {
     color: Colors.textSecondary,
     fontFamily: Fonts.pixel,
-    fontSize: 12,
+    fontSize: 13,
   },
   tabChipTextActive: {
     color: '#FFFFFF',

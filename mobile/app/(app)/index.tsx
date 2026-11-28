@@ -444,15 +444,14 @@ const styles = StyleSheet.create({
   },
   weekDayLabel: {
     color: Colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
   },
   weekDayLabelToday: {
     color: Colors.textPrimary,
-    fontWeight: '700',
   },
   dayNumWrap: {
-    paddingVertical: 5,
+    paddingVertical: 4,
     paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
@@ -464,16 +463,16 @@ const styles = StyleSheet.create({
   },
   todayPill: {
     backgroundColor: Colors.primary,
-    borderRadius: 6,
+    borderRadius: Radii.sm,
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   todayPillText: {
     color: '#FFFFFF',
     fontFamily: Fonts.pixel,
-    fontSize: 13,
+    fontSize: 12,
   },
 
   // Quest wrap

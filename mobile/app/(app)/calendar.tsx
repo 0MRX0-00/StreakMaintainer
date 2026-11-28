@@ -389,36 +389,67 @@ export default function CalendarScreen() {
           </View>
         ) : null}
 
-        {/* Achievements Card (Screenshot 6) */}
+        {/* Achievements Section (Screenshot 6) */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Achievements</Text>
-          <Text style={styles.sectionAction}>
-            {achievements.filter((a) => a.unlocked).length}/{achievements.length}
-          </Text>
+          <Text style={styles.sectionAction}>Show More</Text>
         </View>
 
         <View style={styles.achievementsCard}>
-          {achievements.map((ach, idx) => (
-            <View
-              key={ach.id}
-              style={[
-                styles.achRow,
-                idx < achievements.length - 1 && styles.achRowBorder,
-                !ach.unlocked && { opacity: 0.45 },
-              ]}
-            >
-              <Text style={styles.achIcon}>{ach.icon}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.achTitle}>{ach.title}</Text>
-                <Text style={styles.achDesc}>{ach.desc}</Text>
+          {achievements.some((a) => a.unlocked) ? (
+            achievements.map((ach, idx) => (
+              <View
+                key={ach.id}
+                style={[
+                  styles.achRow,
+                  idx < achievements.length - 1 && styles.achRowBorder,
+                  !ach.unlocked && { opacity: 0.45 },
+                ]}
+              >
+                <Text style={styles.achIcon}>{ach.icon}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.achTitle}>{ach.title}</Text>
+                  <Text style={styles.achDesc}>{ach.desc}</Text>
+                </View>
+                <View style={[styles.achBadge, ach.unlocked && styles.achBadgeDone]}>
+                  <Text style={styles.achBadgeText}>
+                    {ach.unlocked ? 'EARNED' : 'LOCKED'}
+                  </Text>
+                </View>
               </View>
-              <View style={[styles.achBadge, ach.unlocked && styles.achBadgeDone]}>
-                <Text style={styles.achBadgeText}>
-                  {ach.unlocked ? 'EARNED' : 'LOCKED'}
-                </Text>
-              </View>
+            ))
+          ) : (
+            <View style={styles.emptyNoticeBox}>
+              <Text style={styles.emptyNoticeTitle}>
+                Dear, you haven't earned any achievements yet.
+              </Text>
+              <Text style={styles.emptyNoticeSub}>
+                You can earn achievements as you use the app, and there might be hidden ones to discover!
+              </Text>
             </View>
-          ))}
+          )}
+        </View>
+
+        {/* Badge Showcase Section (Screenshot 6) */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Badge Showcase</Text>
+        </View>
+        <View style={styles.noticeCard}>
+          <Text style={styles.noticeCardTitle}>The Showcase is Empty</Text>
+          <Text style={styles.noticeCardSub}>
+            You Can Participate in Monthly Challenges to Earn Limited Badges for That Month Upon Completion
+          </Text>
+        </View>
+
+        {/* Completed Section (Screenshot 6) */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Completed</Text>
+        </View>
+        <View style={styles.noticeCard}>
+          <Text style={styles.noticeCardTitle}>Keep it up!</Text>
+          <Text style={styles.noticeCardSub}>
+            If you've completed a habit, you can click 'Complete,' and the habit will be archived and displayed here.
+          </Text>
         </View>
       </ScrollView>
 
@@ -731,5 +762,40 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontFamily: Fonts.pixel,
     fontSize: 10,
+  },
+
+  // Habicat Empty Notice Cards (Screenshot 6)
+  emptyNoticeBox: {
+    padding: 14,
+    gap: 6,
+  },
+  emptyNoticeTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  emptyNoticeSub: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  noticeCard: {
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radii.lg,
+    padding: 14,
+    gap: 6,
+  },
+  noticeCardTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 14,
+  },
+  noticeCardSub: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 18,
   },
 });
