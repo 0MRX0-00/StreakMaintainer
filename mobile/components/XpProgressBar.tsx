@@ -1,3 +1,4 @@
+// XpProgressBar — Habicat-inspired dual bar: XP (violet) + streak (flame)
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +9,8 @@ interface XpProgressBarProps {
   xpIntoLevel: number;
   xpForNextLevel: number;
   totalXp: number;
+  currentStreak?: number;
+  longestStreak?: number;
 }
 
 export function XpProgressBar({
@@ -15,6 +18,8 @@ export function XpProgressBar({
   xpIntoLevel,
   xpForNextLevel,
   totalXp,
+  currentStreak = 0,
+  longestStreak = 0,
 }: XpProgressBarProps) {
   const ratio = Math.min(1, Math.max(0, xpIntoLevel / xpForNextLevel));
   const widthAnim = useRef(new Animated.Value(ratio)).current;
@@ -22,7 +27,7 @@ export function XpProgressBar({
   useEffect(() => {
     Animated.timing(widthAnim, {
       toValue: ratio,
-      duration: 240,
+      duration: 350,
       useNativeDriver: false,
     }).start();
   }, [ratio, widthAnim]);
@@ -34,31 +39,47 @@ export function XpProgressBar({
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerRow}>
-        <View style={styles.levelPill}>
-          <Text style={styles.levelText}>LEVEL {level}</Text>
-        </View>
-        <Text style={styles.totalXpText}>{totalXp} Total XP</Text>
-      </View>
-
-      <View style={styles.xpRow}>
-        <Text style={styles.xpLabel}>
-          XP: {xpIntoLevel} / {xpForNextLevel}
-        </Text>
-        <Text style={styles.xpRemaining}>
-          {xpForNextLevel - xpIntoLevel} XP to Level {level + 1}
+      {/* XP row */}
+      <View style={styles.labelRow}>
+        <Text style={styles.barLabel}>Experience</Text>
+        <Text style={styles.barNums}>
+          {xpIntoLevel} / {xpForNextLevel}
         </Text>
       </View>
-
       <View style={styles.track}>
         <Animated.View style={[styles.fillWrap, { width: barWidth }]}>
           <LinearGradient
-            colors={[Colors.deepViolet, Colors.primary]}
+            colors={[Colors.deepViolet, Colors.primary, Colors.lightViolet]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.fillGradient}
           />
         </Animated.View>
+      </View>
+
+      {/* Streak completion row */}
+      <View style={[styles.labelRow, { marginTop: Spacing.sm }]}>
+        <Text style={styles.barLabel}>🔥 Streak</Text>
+        <Text style={[styles.barNums, { color: Colors.flame }]}>
+          {currentStreak} days
+        </Text>
+      </View>
+      <View style={[styles.track, { backgroundColor: Colors.flameSoft }]}>
+        <View
+          style={[
+            styles.streakFill,
+            {
+              width: longestStreak > 0
+                ? `${Math.min(100, (currentStreak / longestStreak) * 100)}%`
+                : '0%',
+            },
+          ]}
+        />
+      </View>
+
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>Lv.{level} · {totalXp} Total XP</Text>
+        <Text style={styles.footerText}>Best: {longestStreak}d</Text>
       </View>
     </View>
   );
@@ -67,50 +88,26 @@ export function XpProgressBar({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    marginTop: Spacing.xs,
   },
-  headerRow: {
+  labelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  levelPill: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primary,
-    borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: Radii.full,
+  barLabel: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
-  levelText: {
+  barNums: {
     color: Colors.lightViolet,
     fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 1,
-  },
-  totalXpText: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  xpRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  xpLabel: {
-    color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  xpRemaining: {
-    color: Colors.textSecondary,
-    fontSize: 12,
   },
   track: {
-    height: 11,
+    height: 10,
     borderRadius: Radii.full,
     backgroundColor: Colors.secondaryBackground,
     borderWidth: 1,
@@ -124,5 +121,20 @@ const styles = StyleSheet.create({
   },
   fillGradient: {
     flex: 1,
+  },
+  streakFill: {
+    height: '100%',
+    borderRadius: Radii.full,
+    backgroundColor: Colors.flame,
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  footerText: {
+    color: Colors.textMuted,
+    fontSize: 11,
+    fontWeight: '600',
   },
 });

@@ -1,9 +1,10 @@
+// Dashboard — Habicat-inspired RPG habit tracker layout
+// Profile bar → streak card → hero panel (char + XP bars) → quest list
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -31,13 +32,6 @@ import {
   ensureNotificationPermission,
   syncDailyReminder,
 } from '../../services/notificationService';
-
-function getInitials(name?: string): string {
-  if (!name) return 'H';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function getStageForLevel(level: number): CharacterStage {
   if (level >= 10) return 'Warrior';
@@ -92,65 +86,48 @@ export default function DashboardScreen() {
 
   useEffect(() => {
     void loadProgress(false);
-    // Request permission on app launch so Android 13+ displays the permission prompt
     void ensureNotificationPermission();
   }, [loadProgress]);
 
-  // Keep scheduled local notifications synced with habits & reminder preferences
   useEffect(() => {
-    if (!user || !progress) return;
+    if (!progress || !token) return;
+    const habits = progress.habits ?? [];
     void syncDailyReminder({
-      enabled: user.reminderEnabled,
-      hour: user.reminderHour,
-      minute: user.reminderMinute,
-      habits: progress.habits,
+      enabled: user?.reminderEnabled ?? false,
+      hour: user?.reminderHour ?? 20,
+      minute: user?.reminderMinute ?? 0,
+      habits,
     });
-  }, [user, progress]);
+  }, [progress, token, user]);
 
   async function handleCreateHabit(name: string) {
     if (!token) return;
-    const { habit } = await api.createHabit(token, name);
+    const res = await api.createHabit(token, name);
     setProgress((prev) =>
-      prev ? { ...prev, habits: [habit], habitName: habit.name } : prev
+      prev ? { ...prev, habits: [...prev.habits, res.habit] } : prev
     );
   }
 
   async function handleUpdateHabit(id: string, name: string) {
     if (!token) return;
-    const previous = progress;
+    const res = await api.updateHabit(token, id, name);
     setProgress((prev) =>
       prev
         ? {
             ...prev,
-            habitName: name,
-            habits: prev.habits.map((h) => (h.id === id ? { ...h, name } : h)),
+            habits: prev.habits.map((h) =>
+              h.id === id ? { ...h, name: res.habit.name } : h
+            ),
           }
         : prev
     );
-    try {
-      const { habit } = await api.updateHabit(token, id, name);
-      setProgress((prev) =>
-        prev
-          ? {
-              ...prev,
-              habitName: habit.name,
-              habits: prev.habits.map((h) => (h.id === id ? habit : h)),
-            }
-          : prev
-      );
-    } catch (err) {
-      setProgress(previous);
-      throw err;
-    }
   }
 
   async function handleDeleteHabit(id: string) {
-    if (!token) return;
+    if (!token || !progress) return;
     const previous = progress;
     setProgress((prev) =>
-      prev
-        ? { ...prev, habits: [], habitName: null, currentStreak: 0 }
-        : prev
+      prev ? { ...prev, habits: prev.habits.filter((h) => h.id !== id) } : prev
     );
     try {
       await api.deleteHabit(token, id);
@@ -161,14 +138,9 @@ export default function DashboardScreen() {
   }
 
   async function handleMarkDone(habitId: string) {
-    if (!token || !progress || completingHabitId) {
-      return;
-    }
-
+    if (!token || !progress || completingHabitId) return;
     const targetHabit = progress.habits.find((h) => h.id === habitId);
-    if (!targetHabit || targetHabit.completedToday) {
-      return;
-    }
+    if (!targetHabit || targetHabit.completedToday) return;
 
     const previous = progress;
     const prevStage = progress.characterStage;
@@ -179,8 +151,6 @@ export default function DashboardScreen() {
 
     setCompletingHabitId(habitId);
     setError(null);
-
-    // Optimistic update
     setProgress({
       ...progress,
       totalXp: nextTotalXp,
@@ -198,11 +168,7 @@ export default function DashboardScreen() {
     setCelebrationCount((c) => c + 1);
 
     if (nextLevel > progress.currentLevel) {
-      setLevelUpState({
-        visible: true,
-        newLevel: nextLevel,
-        evolved: nextStage !== prevStage,
-      });
+      setLevelUpState({ visible: true, newLevel: nextLevel, evolved: nextStage !== prevStage });
     }
 
     try {
@@ -216,135 +182,148 @@ export default function DashboardScreen() {
     }
   }
 
-  if (isLoading && !progress) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.loadingText}>Loading your hero...</Text>
-      </SafeAreaView>
-    );
-  }
-
-  const activeHabit = progress?.habits[0] ?? null;
-  const currentStreak = progress?.currentStreak ?? 0;
-  const longestStreak = progress?.longestStreak ?? 0;
   const level = progress?.currentLevel ?? 1;
   const stage = progress?.characterStage ?? 'Beginner';
-  const completedToday = Boolean(activeHabit?.completedToday);
   const league = getLeagueRank(level);
+  const currentStreak = progress?.currentStreak ?? 0;
+  const longestStreak = progress?.longestStreak ?? 0;
+  const totalXp = progress?.totalXp ?? 0;
+
+  // Date header
+  const now = new Date();
+  const dayName = now.toLocaleDateString('en-US', { weekday: 'long' });
+  const dateFmt = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={() => loadProgress(true)}
             tintColor={Colors.primary}
+            colors={[Colors.primary]}
           />
         }
+        showsVerticalScrollIndicator={false}
       >
-        {/* 1. Small Profile Section */}
-        <View style={styles.profileBar}>
-          <View style={styles.profileLeft}>
-            <View style={styles.avatarCircle}>
+        {/* ── 1. TOP NAV BAR ─────────────────────────── */}
+        <View style={styles.topBar}>
+          {/* Avatar + name + rank */}
+          <Pressable
+            onPress={() => router.push('/(app)/settings')}
+            style={styles.profileRow}
+          >
+            <View style={styles.avatarRing}>
               <Image
                 source={
                   selectedAvatar === 'female'
                     ? require('../../assets/avatars/female_3d.jpg')
                     : require('../../assets/avatars/male_3d.jpg')
                 }
-                style={styles.avatarCircleImg}
+                style={styles.avatarImg}
                 resizeMode="cover"
               />
             </View>
-            <View>
+            <View style={styles.profileText}>
               <Text style={styles.profileName} numberOfLines={1}>
                 {user?.fullName ?? 'Adventurer'}
               </Text>
-              <View style={styles.rankRow}>
-                <Text style={[styles.profileSub, { color: league.accentColor }]}>
+              <Pressable
+                onPress={() => setIsRankModalOpen(true)}
+                style={styles.rankRow}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              >
+                <Text style={[styles.rankLabel, { color: league.accentColor }]}>
                   {league.crestEmoji} {league.name}
                 </Text>
-                <Pressable
-                  onPress={() => setIsRankModalOpen(true)}
-                  style={styles.infoCircleBtn}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                  accessibilityLabel="View League Ranks"
-                >
-                  <Text style={styles.infoCircleText}>!</Text>
-                </Pressable>
-              </View>
+                <View style={styles.infoBtn}>
+                  <Text style={styles.infoBtnText}>!</Text>
+                </View>
+              </Pressable>
             </View>
-          </View>
-
-          <Pressable
-            onPress={() => router.push('/(app)/settings')}
-            style={({ pressed }) => [styles.settingsBtn, pressed && { opacity: 0.8 }]}
-            accessibilityLabel="Open settings"
-          >
-            <Ionicons name="settings-outline" size={18} color={Colors.lightViolet} />
           </Pressable>
+
+          {/* Date + settings */}
+          <View style={styles.topRight}>
+            <Text style={styles.dateLabel}>{dayName}</Text>
+            <Text style={styles.dateVal}>{dateFmt}</Text>
+          </View>
         </View>
 
+        {/* Error banner */}
         {error ? (
           <View style={styles.errorBanner}>
-            <Ionicons name="alert-circle" size={18} color={Colors.error} />
+            <Ionicons name="alert-circle" size={16} color={Colors.error} />
             <Text style={styles.errorBannerText}>{error}</Text>
           </View>
         ) : null}
 
-        {/* 2. Current Streak with Flame Icon */}
-        <View style={styles.streakCard}>
-          <View style={styles.streakMain}>
-            <View style={styles.flameCircle}>
-              <Ionicons name="flame" size={26} color={Colors.flame} />
-            </View>
-            <View>
-              <Text style={styles.streakLabel}>CURRENT STREAK</Text>
-              <Text style={styles.streakValue}>
-                {currentStreak} {currentStreak === 1 ? 'Day' : 'Days'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.bestBox}>
-            <Ionicons name="trophy-outline" size={14} color={Colors.lightViolet} />
-            <Text style={styles.bestText}>Best: {longestStreak}</Text>
-          </View>
-        </View>
-
-        {/* 3. RPG Character inside subtle violet gradient panel + XP Bar */}
+        {/* ── 2. HERO PANEL ──────────────────────────── */}
         <LinearGradient
-          colors={[Colors.cardBackground, Colors.secondaryBackground]}
-          style={styles.heroCard}
+          colors={['#1C1035', Colors.cardBackground, '#1A1230']}
+          style={styles.heroPanel}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
         >
           <RpgCharacter
             stage={stage}
             level={level}
             celebrationTrigger={celebrationCount}
+            currentStreak={currentStreak}
+            totalXp={totalXp}
           />
 
+          {/* Divider */}
           <View style={styles.divider} />
 
+          {/* XP + streak progress bars */}
           <XpProgressBar
             level={level}
             xpIntoLevel={progress?.xpIntoLevel ?? 0}
             xpForNextLevel={progress?.xpForNextLevel ?? 100}
-            totalXp={progress?.totalXp ?? 0}
+            totalXp={totalXp}
+            currentStreak={currentStreak}
+            longestStreak={longestStreak}
           />
         </LinearGradient>
 
-        {/* 4. Daily Habits List with Multi-Habit Management */}
-        <HabitCard
-          habits={progress?.habits ?? []}
-          onCreateHabit={handleCreateHabit}
-          onUpdateHabit={handleUpdateHabit}
-          onDeleteHabit={handleDeleteHabit}
-          onCompleteHabit={handleMarkDone}
-          completingHabitId={completingHabitId}
-        />
+        {/* ── 3. STREAK QUICK-STATS ROW ──────────────── */}
+        <View style={styles.statsRow}>
+          <View style={styles.statBox}>
+            <Text style={styles.statBoxIcon}>🔥</Text>
+            <Text style={styles.statBoxVal}>{currentStreak}</Text>
+            <Text style={styles.statBoxLabel}>STREAK</Text>
+          </View>
+          <View style={[styles.statBox, styles.statBoxMid]}>
+            <Text style={styles.statBoxIcon}>🏆</Text>
+            <Text style={styles.statBoxVal}>{longestStreak}</Text>
+            <Text style={styles.statBoxLabel}>BEST</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statBoxIcon}>⚔️</Text>
+            <Text style={styles.statBoxVal}>Lv.{level}</Text>
+            <Text style={styles.statBoxLabel}>LEVEL</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statBoxIcon}>✨</Text>
+            <Text style={styles.statBoxVal}>{totalXp}</Text>
+            <Text style={styles.statBoxLabel}>XP</Text>
+          </View>
+        </View>
+
+        {/* ── 4. QUEST LOG ───────────────────────────── */}
+        <View style={styles.questSection}>
+          <HabitCard
+            habits={progress?.habits ?? []}
+            onCreateHabit={handleCreateHabit}
+            onUpdateHabit={handleUpdateHabit}
+            onDeleteHabit={handleDeleteHabit}
+            onCompleteHabit={handleMarkDone}
+            completingHabitId={completingHabitId}
+          />
+        </View>
       </ScrollView>
 
       <LevelUpBanner
@@ -354,7 +333,6 @@ export default function DashboardScreen() {
         evolved={levelUpState.evolved}
         onDismiss={() => setLevelUpState((s) => ({ ...s, visible: false }))}
       />
-
       <RankInfoModal
         visible={isRankModalOpen}
         currentLevel={level}
@@ -365,102 +343,82 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.background,
+  screen: { flex: 1, backgroundColor: Colors.background },
+  scroll: {
+    paddingBottom: 24,
+    gap: Spacing.sm,
   },
-  center: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  loadingText: {
-    color: Colors.textSecondary,
-    fontSize: 14,
-  },
-  scrollContent: {
-    padding: Spacing.md,
-    paddingBottom: Spacing.xl,
-    gap: Spacing.md,
-  },
-  profileBar: {
+
+  // Top bar
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.cardBackground,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
+    paddingTop: Spacing.sm,
+    paddingBottom: 4,
   },
-  profileLeft: {
+  profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     flex: 1,
   },
-  avatarCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Colors.deepViolet,
-    borderWidth: 1.5,
+  avatarRing: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 2,
     borderColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
     overflow: 'hidden',
+    backgroundColor: Colors.deepViolet,
   },
-  avatarCircleImg: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarInitials: {
-    color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '800',
-  },
+  avatarImg: { width: '100%', height: '100%' },
+  profileText: { flex: 1 },
   profileName: {
     color: Colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
-    maxWidth: 200,
-  },
-  profileSub: {
-    color: Colors.lightViolet,
-    fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   rankRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 2,
+    gap: 5,
+    marginTop: 1,
   },
-  infoCircleBtn: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#F59E0B',
+  rankLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  infoBtn: {
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    backgroundColor: Colors.warning,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
   },
-  infoCircleText: {
-    color: '#100B1F',
-    fontSize: 11,
+  infoBtnText: {
+    color: Colors.background,
+    fontSize: 10,
     fontWeight: '900',
   },
-  settingsBtn: {
-    padding: 8,
-    borderRadius: Radii.sm,
-    backgroundColor: Colors.secondaryBackground,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  topRight: {
+    alignItems: 'flex-end',
   },
+  dateLabel: {
+    color: Colors.textSecondary,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  dateVal: {
+    color: Colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+
+  // Error
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -468,111 +426,61 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.errorSoft,
     borderWidth: 1,
     borderColor: Colors.error,
-    borderRadius: Radii.md,
-    padding: 12,
+    borderRadius: Radii.sm,
+    padding: 10,
+    marginHorizontal: Spacing.md,
   },
-  errorBannerText: {
-    color: Colors.error,
-    fontSize: 13,
-    flex: 1,
-  },
-  streakCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.cardBackground,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
+  errorBannerText: { color: Colors.error, fontSize: 12, flex: 1 },
+
+  // Hero panel
+  heroPanel: {
+    marginHorizontal: Spacing.md,
+    borderRadius: Radii.xl,
+    borderWidth: 1.5,
     borderColor: Colors.border,
     padding: Spacing.md,
-  },
-  streakMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  flameCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: Colors.flameSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  streakLabel: {
-    color: Colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  streakValue: {
-    color: Colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  bestBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radii.full,
-  },
-  bestText: {
-    color: Colors.lightViolet,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  heroCard: {
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.md,
+    paddingTop: Spacing.lg,
   },
   divider: {
     height: 1,
     backgroundColor: Colors.border,
-    marginVertical: Spacing.sm,
+    marginVertical: Spacing.md,
   },
-  completeBtn: {
-    borderRadius: Radii.lg,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  completeBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  completeBtnDone: {
-    backgroundColor: Colors.secondaryBackground,
-    borderWidth: 1,
-    borderColor: Colors.success,
-  },
-  completeBtnContent: {
+
+  // Stats row
+  statsRow: {
     flexDirection: 'row',
+    marginHorizontal: Spacing.md,
+    gap: 6,
+  },
+  statBox: {
+    flex: 1,
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radii.sm,
+    paddingVertical: 10,
     alignItems: 'center',
-    gap: 10,
+    gap: 2,
   },
-  completeBtnText: {
+  statBoxMid: {
+    borderColor: Colors.goldSoft,
+  },
+  statBoxIcon: { fontSize: 16 },
+  statBoxVal: {
     color: Colors.textPrimary,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '800',
   },
-  xpChip: {
-    backgroundColor: Colors.deepViolet,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: Radii.full,
-  },
-  xpChipText: {
-    color: Colors.textPrimary,
-    fontSize: 12,
+  statBoxLabel: {
+    color: Colors.textMuted,
+    fontSize: 9,
     fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+
+  // Quest section
+  questSection: {
+    marginHorizontal: Spacing.md,
   },
 });

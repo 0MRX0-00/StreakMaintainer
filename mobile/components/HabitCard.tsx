@@ -1,8 +1,11 @@
+// HabitCard — Habicat-style quest-row habit list
+// Each habit looks like a quest entry with checkbox, icon, name, streak badge
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Modal,
   Platform,
   Pressable,
@@ -23,6 +26,93 @@ interface HabitCardProps {
   completingHabitId: string | null;
 }
 
+// Pixel-art habit icons cycling through quest emojis
+const QUEST_ICONS = ['⚔️', '📖', '🏃', '🧘', '🎯', '💪', '🌟', '🔥', '🛡️', '⚡'];
+
+function getQuestIcon(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return QUEST_ICONS[Math.abs(hash) % QUEST_ICONS.length];
+}
+
+function QuestRow({
+  habit,
+  onComplete,
+  onEdit,
+  onDelete,
+  isCompleting,
+}: {
+  habit: HabitDTO;
+  onComplete: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  isCompleting: boolean;
+}) {
+  const icon = getQuestIcon(habit.name);
+  const done = habit.completedToday;
+
+  return (
+    <View style={[styles.questRow, done && styles.questRowDone]}>
+      {/* Quest icon */}
+      <View style={[styles.questIcon, done && styles.questIconDone]}>
+        <Text style={styles.questIconText}>{icon}</Text>
+      </View>
+
+      {/* Quest name + streak badge */}
+      <View style={styles.questMid}>
+        <Text
+          style={[styles.questName, done && styles.questNameDone]}
+          numberOfLines={1}
+        >
+          {habit.name}
+        </Text>
+        {habit.currentStreak > 0 && (
+          <View style={styles.streakBadge}>
+            <Text style={styles.streakBadgeText}>🔥 {habit.currentStreak}d</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Action area */}
+      <View style={styles.questActions}>
+        {/* Edit / delete icons (compact) */}
+        <Pressable
+          onPress={onEdit}
+          hitSlop={8}
+          style={({ pressed }) => [styles.miniBtn, pressed && { opacity: 0.6 }]}
+        >
+          <Ionicons name="pencil" size={13} color={Colors.textMuted} />
+        </Pressable>
+        <Pressable
+          onPress={onDelete}
+          hitSlop={8}
+          style={({ pressed }) => [styles.miniBtn, pressed && { opacity: 0.6 }]}
+        >
+          <Ionicons name="trash-outline" size={13} color={Colors.error + 'AA'} />
+        </Pressable>
+
+        {/* Check box — large, tappable */}
+        <Pressable
+          onPress={onComplete}
+          disabled={done || isCompleting}
+          style={({ pressed }) => [
+            styles.checkBox,
+            done && styles.checkBoxDone,
+            pressed && !done && { opacity: 0.75 },
+          ]}
+          hitSlop={4}
+        >
+          {isCompleting ? (
+            <ActivityIndicator size={14} color={Colors.textPrimary} />
+          ) : done ? (
+            <Ionicons name="checkmark" size={16} color="#fff" />
+          ) : null}
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export function HabitCard({
   habits,
   onCreateHabit,
@@ -31,55 +121,44 @@ export function HabitCard({
   onCompleteHabit,
   completingHabitId,
 }: HabitCardProps) {
-  const [newHabitName, setNewHabitName] = useState('');
+  const [newName, setNewName] = useState('');
   const [isAdding, setIsAdding] = useState(false);
-  const [isSavingNew, setIsSavingNew] = useState(false);
-
-  // Edit modal
+  const [isSaving, setIsSaving] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitDTO | null>(null);
   const [editName, setEditName] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const doneCount = habits.filter((h) => h.completedToday).length;
+  const total = habits.length;
+
   async function handleCreate() {
-    const trimmed = newHabitName.trim();
-    if (!trimmed) {
-      setErrorMsg('Please enter a habit name.');
-      return;
-    }
+    const t = newName.trim();
+    if (!t) { setErrorMsg('Enter a habit name'); return; }
     setErrorMsg(null);
-    setIsSavingNew(true);
+    setIsSaving(true);
     try {
-      await onCreateHabit(trimmed);
-      setNewHabitName('');
+      await onCreateHabit(t);
+      setNewName('');
       setIsAdding(false);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to create habit');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed');
     } finally {
-      setIsSavingNew(false);
+      setIsSaving(false);
     }
-  }
-
-  function openEdit(habit: HabitDTO) {
-    setEditingHabit(habit);
-    setEditName(habit.name);
-    setErrorMsg(null);
   }
 
   async function handleSaveEdit() {
     if (!editingHabit) return;
-    const trimmed = editName.trim();
-    if (!trimmed) {
-      setErrorMsg('Habit name cannot be empty.');
-      return;
-    }
+    const t = editName.trim();
+    if (!t) { setErrorMsg('Habit name cannot be empty.'); return; }
     setErrorMsg(null);
     setIsSavingEdit(true);
     try {
-      await onUpdateHabit(editingHabit.id, trimmed);
+      await onUpdateHabit(editingHabit.id, t);
       setEditingHabit(null);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to update habit');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed');
     } finally {
       setIsSavingEdit(false);
     }
@@ -87,190 +166,106 @@ export function HabitCard({
 
   function confirmDelete(habit: HabitDTO) {
     if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm(`Delete "${habit.name}"?`)) {
-        void onDeleteHabit(habit.id);
-      }
+      if (window.confirm(`Delete "${habit.name}"?`)) void onDeleteHabit(habit.id);
       return;
     }
-    Alert.alert(
-      'Delete Habit',
-      `Delete "${habit.name}"? Your XP and hero level will remain saved.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            void onDeleteHabit(habit.id);
-          },
-        },
-      ]
-    );
+    Alert.alert('Delete Quest', `Remove "${habit.name}" from your quest log?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void onDeleteHabit(habit.id) },
+    ]);
   }
 
   return (
     <View style={styles.container}>
-      {/* Header Row */}
-      <View style={styles.headerRow}>
+      {/* Quest log header */}
+      <View style={styles.header}>
         <View>
-          <Text style={styles.sectionLabel}>DAILY HABITS</Text>
-          <Text style={styles.subLabel}>
-            {habits.length === 0
-              ? 'Create daily habits to earn XP & level up'
-              : `${habits.filter((h) => h.completedToday).length} of ${habits.length} completed today`}
-          </Text>
+          <Text style={styles.sectionTitle}>📜 QUEST LOG</Text>
+          {total > 0 && (
+            <Text style={styles.sectionSub}>
+              {doneCount}/{total} quests completed
+            </Text>
+          )}
         </View>
-
-        {habits.length > 0 && !isAdding && (
+        {total > 0 && !isAdding && (
           <Pressable
-            onPress={() => {
-              setErrorMsg(null);
-              setIsAdding(true);
-            }}
-            style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.8 }]}
+            onPress={() => { setErrorMsg(null); setIsAdding(true); }}
+            style={({ pressed }) => [styles.addQuestBtn, pressed && { opacity: 0.75 }]}
           >
-            <Ionicons name="add-circle" size={18} color={Colors.lightViolet} />
-            <Text style={styles.addBtnText}>Add Habit</Text>
+            <Ionicons name="add" size={16} color={Colors.lightViolet} />
+            <Text style={styles.addQuestText}>New Quest</Text>
           </Pressable>
         )}
       </View>
 
-      {/* Inline Add Habit Form */}
-      {(isAdding || habits.length === 0) && (
-        <View style={styles.addCard}>
-          <Text style={styles.addCardTitle}>
-            {habits.length === 0 ? 'Create Your First Habit' : 'New Daily Habit'}
+      {/* Quest list */}
+      {habits.map((habit) => (
+        <QuestRow
+          key={habit.id}
+          habit={habit}
+          onComplete={() => void onCompleteHabit(habit.id)}
+          onEdit={() => { setEditingHabit(habit); setEditName(habit.name); setErrorMsg(null); }}
+          onDelete={() => confirmDelete(habit)}
+          isCompleting={completingHabitId === habit.id}
+        />
+      ))}
+
+      {/* No habits — start quest */}
+      {total === 0 && !isAdding && (
+        <Pressable
+          onPress={() => { setErrorMsg(null); setIsAdding(true); }}
+          style={({ pressed }) => [styles.startQuestBtn, pressed && { opacity: 0.8 }]}
+        >
+          <Text style={styles.startQuestIcon}>⚔️</Text>
+          <Text style={styles.startQuestTitle}>Begin Your First Quest</Text>
+          <Text style={styles.startQuestSub}>Complete daily habits to earn XP & level up</Text>
+        </Pressable>
+      )}
+
+      {/* Inline new quest form */}
+      {isAdding && (
+        <View style={styles.addForm}>
+          <Text style={styles.addFormTitle}>
+            {total === 0 ? '⚔️ Create Your First Quest' : '+ New Quest'}
           </Text>
           <TextInput
-            style={styles.input}
-            value={newHabitName}
-            onChangeText={setNewHabitName}
-            placeholder="e.g. Read 15 mins, Workout, Code"
-            placeholderTextColor={Colors.textSecondary}
+            style={styles.addInput}
+            value={newName}
+            onChangeText={setNewName}
+            placeholder="e.g. Read 20 minutes, Run 3km..."
+            placeholderTextColor={Colors.textMuted}
             maxLength={120}
             returnKeyType="done"
             onSubmitEditing={handleCreate}
+            autoFocus
           />
           {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-
-          <View style={styles.addCardBtns}>
-            {habits.length > 0 && (
+          <View style={styles.addFormBtns}>
+            {total > 0 && (
               <Pressable
-                onPress={() => {
-                  setIsAdding(false);
-                  setErrorMsg(null);
-                }}
                 style={styles.cancelBtn}
-                disabled={isSavingNew}
+                onPress={() => { setIsAdding(false); setErrorMsg(null); }}
+                disabled={isSaving}
               >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </Pressable>
             )}
             <Pressable
+              style={[styles.saveBtn, isSaving && { opacity: 0.6 }]}
               onPress={handleCreate}
-              style={[styles.saveBtn, isSavingNew && { opacity: 0.6 }]}
-              disabled={isSavingNew}
+              disabled={isSaving}
             >
-              {isSavingNew ? (
+              {isSaving ? (
                 <ActivityIndicator color={Colors.textPrimary} size="small" />
               ) : (
-                <Text style={styles.saveBtnText}>Save Habit</Text>
+                <Text style={styles.saveBtnText}>Save Quest</Text>
               )}
             </Pressable>
           </View>
         </View>
       )}
 
-      {/* List of Habits */}
-      {habits.map((habit) => {
-        const isCompleting = completingHabitId === habit.id;
-
-        return (
-          <View
-            key={habit.id}
-            style={[
-              styles.habitCard,
-              habit.completedToday && styles.habitCardDone,
-            ]}
-          >
-            <View style={styles.habitTop}>
-              <View style={styles.habitTitleRow}>
-                <Text style={styles.habitName} numberOfLines={2}>
-                  {habit.name}
-                </Text>
-                {habit.currentStreak > 0 && (
-                  <View style={styles.streakBadge}>
-                    <Ionicons name="flame" size={13} color={Colors.flame} />
-                    <Text style={styles.streakText}>
-                      {habit.currentStreak}d
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.actionsRow}>
-                <Pressable
-                  onPress={() => openEdit(habit)}
-                  style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.7 }]}
-                  hitSlop={8}
-                >
-                  <Ionicons name="pencil" size={15} color={Colors.lightViolet} />
-                </Pressable>
-                <Pressable
-                  onPress={() => confirmDelete(habit)}
-                  style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.7 }]}
-                  hitSlop={8}
-                >
-                  <Ionicons name="trash-outline" size={15} color={Colors.error} />
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Complete Habit Button */}
-            <Pressable
-              onPress={() => onCompleteHabit(habit.id)}
-              disabled={habit.completedToday || isCompleting}
-              style={({ pressed }) => [
-                styles.checkBtn,
-                habit.completedToday
-                  ? styles.checkBtnDone
-                  : styles.checkBtnPending,
-                pressed && !habit.completedToday && { opacity: 0.85 },
-              ]}
-            >
-              {isCompleting ? (
-                <ActivityIndicator size="small" color={Colors.textPrimary} />
-              ) : (
-                <>
-                  <Ionicons
-                    name={
-                      habit.completedToday
-                        ? 'checkmark-circle'
-                        : 'ellipse-outline'
-                    }
-                    size={18}
-                    color={
-                      habit.completedToday ? Colors.success : Colors.lightViolet
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.checkBtnText,
-                      habit.completedToday && styles.checkBtnTextDone,
-                    ]}
-                  >
-                    {habit.completedToday
-                      ? 'Completed Today (+10 XP)'
-                      : 'Mark as Done • +10 XP'}
-                  </Text>
-                </>
-              )}
-            </Pressable>
-          </View>
-        );
-      })}
-
-      {/* Edit Habit Modal */}
+      {/* Edit modal */}
       <Modal
         visible={Boolean(editingHabit)}
         transparent
@@ -279,19 +274,18 @@ export function HabitCard({
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Edit Habit</Text>
+            <Text style={styles.modalTitle}>✏️ Edit Quest</Text>
             <TextInput
-              style={styles.input}
+              style={styles.addInput}
               value={editName}
               onChangeText={setEditName}
-              placeholder="Habit name"
-              placeholderTextColor={Colors.textSecondary}
+              placeholder="Quest name"
+              placeholderTextColor={Colors.textMuted}
               maxLength={120}
               autoFocus
             />
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-
-            <View style={styles.modalBtns}>
+            <View style={styles.addFormBtns}>
               <Pressable
                 style={styles.cancelBtn}
                 onPress={() => setEditingHabit(null)}
@@ -300,7 +294,7 @@ export function HabitCard({
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </Pressable>
               <Pressable
-                style={styles.saveBtn}
+                style={[styles.saveBtn, isSavingEdit && { opacity: 0.6 }]}
                 onPress={handleSaveEdit}
                 disabled={isSavingEdit}
               >
@@ -319,208 +313,222 @@ export function HabitCard({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 12,
-  },
-  headerRow: {
+  container: { gap: 0 },
+
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 10,
+    paddingHorizontal: 2,
   },
-  sectionLabel: {
-    color: Colors.textSecondary,
-    fontSize: 12,
+  sectionTitle: {
+    color: Colors.textPrimary,
+    fontSize: 13,
     fontWeight: '800',
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
   },
-  subLabel: {
-    color: Colors.textSecondary,
+  sectionSub: {
+    color: Colors.textMuted,
+    fontSize: 11,
+    marginTop: 1,
+  },
+  addQuestBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radii.full,
+  },
+  addQuestText: {
+    color: Colors.lightViolet,
     fontSize: 12,
-    marginTop: 2,
+    fontWeight: '700',
   },
-  addBtn: {
+
+  // Quest row (Habicat-style)
+  questRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radii.sm,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    marginBottom: 6,
+    gap: 10,
+  },
+  questRowDone: {
+    backgroundColor: Colors.successSoft,
+    borderColor: Colors.borderSuccess,
+  },
+  questIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: Colors.secondaryBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  questIconDone: {
+    backgroundColor: 'rgba(52,211,153,0.1)',
+    borderColor: Colors.borderSuccess,
+  },
+  questIconText: { fontSize: 18 },
+
+  questMid: { flex: 1, gap: 3 },
+  questName: {
+    color: Colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  questNameDone: {
+    color: Colors.textSecondary,
+    textDecorationLine: 'line-through',
+  },
+  streakBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.flameSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245,158,11,0.3)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  streakBadgeText: {
+    color: Colors.flame,
+    fontSize: 10,
+    fontWeight: '800',
+  },
+
+  questActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(139, 92, 246, 0.16)',
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: Radii.full,
   },
-  addBtnText: {
-    color: Colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  addCard: {
-    backgroundColor: Colors.cardBackground,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.md,
-    gap: 10,
-  },
-  addCardTitle: {
-    color: Colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  input: {
+  miniBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
     backgroundColor: Colors.secondaryBackground,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radii.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkBoxDone: {
+    backgroundColor: Colors.success,
+    borderColor: Colors.success,
+  },
+
+  // Start quest placeholder
+  startQuestBtn: {
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderStyle: 'dashed',
+    borderRadius: Radii.lg,
+    padding: Spacing.lg,
+    alignItems: 'center',
+    gap: 6,
+  },
+  startQuestIcon: { fontSize: 36 },
+  startQuestTitle: {
     color: Colors.textPrimary,
     fontSize: 15,
+    fontWeight: '700',
   },
-  addCardBtns: {
+  startQuestSub: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+
+  // Add form
+  addForm: {
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radii.lg,
+    padding: Spacing.md,
+    gap: 10,
+    marginBottom: 6,
+  },
+  addFormTitle: {
+    color: Colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  addInput: {
+    backgroundColor: Colors.secondaryBackground,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: Radii.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    color: Colors.textPrimary,
+    fontSize: 14,
+  },
+  addFormBtns: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 10,
-    marginTop: 4,
-  },
-  habitCard: {
-    backgroundColor: Colors.cardBackground,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.md,
-    gap: 12,
-  },
-  habitCardDone: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: '#1E1B38',
-  },
-  habitTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  habitTitleRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
     gap: 8,
   },
-  habitName: {
-    color: Colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-    flexShrink: 1,
-  },
-  streakBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  streakText: {
-    color: Colors.flame,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginLeft: 8,
-  },
-  iconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: Colors.secondaryBackground,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: Radii.md,
-    borderWidth: 1,
-  },
-  checkBtnPending: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  checkBtnDone: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderColor: '#34D399',
-  },
-  checkBtnText: {
-    color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  checkBtnTextDone: {
-    color: Colors.success,
-  },
-  errorText: {
-    color: Colors.error,
-    fontSize: 13,
-  },
-  saveBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: Radii.md,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  saveBtnText: {
-    color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
+  errorText: { color: Colors.error, fontSize: 12 },
   cancelBtn: {
     backgroundColor: Colors.secondaryBackground,
-    borderRadius: Radii.md,
+    borderRadius: Radii.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  cancelBtnText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  saveBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: Radii.sm,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 9,
     alignItems: 'center',
   },
-  cancelBtnText: {
-    color: Colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  saveBtnText: { color: Colors.textPrimary, fontSize: 13, fontWeight: '800' },
+
+  // Modal
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(16, 11, 31, 0.8)',
+    backgroundColor: 'rgba(16,11,31,0.85)',
     justifyContent: 'center',
     padding: Spacing.lg,
   },
   modalCard: {
     backgroundColor: Colors.cardBackground,
     borderRadius: Radii.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.border,
     padding: Spacing.lg,
-    gap: 14,
+    gap: 12,
   },
   modalTitle: {
     color: Colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  modalBtns: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
+    fontSize: 17,
+    fontWeight: '800',
   },
 });
