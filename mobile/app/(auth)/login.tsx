@@ -50,7 +50,10 @@ export default function LoginScreen() {
   }
 
   return (
-    <LinearGradient colors={[Colors.bgDeep, Colors.bgMid]} style={styles.flex}>
+    <LinearGradient
+      colors={[Colors.bgDeep, Colors.bgMid, Colors.bgLight]}
+      style={styles.flex}
+    >
       <SafeAreaView style={styles.flex}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -121,7 +124,7 @@ export default function LoginScreen() {
                 ]}
               >
                 <LinearGradient
-                  colors={[Colors.accentPurple, '#5B46F6']}
+                  colors={[Colors.accentPurple, Colors.accentMagenta]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.submitBtn}
@@ -261,7 +264,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   footerLink: {
-    color: Colors.accentBlue,
+    color: Colors.accentOrchid,
     fontSize: 14,
     fontWeight: '700',
   },

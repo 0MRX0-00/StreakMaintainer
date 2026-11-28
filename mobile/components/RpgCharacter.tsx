@@ -31,16 +31,16 @@ const STAGE_META: Record<
 > = {
   Beginner: {
     subtitle: 'Novice Adventurer',
-    badgeBg: 'rgba(56, 189, 248, 0.14)',
-    badgeBorder: 'rgba(56, 189, 248, 0.4)',
-    accentColor: '#38BDF8',
+    badgeBg: 'rgba(139, 92, 246, 0.16)',
+    badgeBorder: 'rgba(139, 92, 246, 0.45)',
+    accentColor: '#DDD6FE',
     rangeLabel: 'LVL 1–4',
   },
   Apprentice: {
     subtitle: 'Arcane Ranger',
-    badgeBg: 'rgba(124, 92, 255, 0.18)',
-    badgeBorder: 'rgba(124, 92, 255, 0.5)',
-    accentColor: '#A78BFA',
+    badgeBg: 'rgba(168, 85, 247, 0.2)',
+    badgeBorder: 'rgba(192, 132, 252, 0.55)',
+    accentColor: '#C084FC',
     rangeLabel: 'LVL 5–9',
   },
   Warrior: {

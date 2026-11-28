@@ -55,7 +55,7 @@ export function LevelUpBanner({
           ]}
         >
           <LinearGradient
-            colors={['#1E1B4B', '#141B31']}
+            colors={['#2E1065', '#170C30']}
             style={styles.card}
           >
             <View style={styles.iconCircle}>

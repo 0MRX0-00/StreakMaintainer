@@ -16,7 +16,12 @@ import { LevelUpBanner } from '../../components/LevelUpBanner';
 import { RpgCharacter } from '../../components/RpgCharacter';
 import { Colors, Radii, Spacing } from '../../components/Theme';
 import { XpProgressBar } from '../../components/XpProgressBar';
-import { ApiRequestError, ProgressDTO, api } from '../../services/apiClient';
+import {
+  ApiRequestError,
+  CharacterStage,
+  ProgressDTO,
+  api,
+} from '../../services/apiClient';
 import { useAuth } from '../../services/authContext';
 
 function getInitials(name?: string): string {
@@ -24,6 +29,12 @@ function getInitials(name?: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getStageForLevel(level: number): CharacterStage {
+  if (level >= 10) return 'Warrior';
+  if (level >= 5) return 'Apprentice';
+  return 'Beginner';
 }
 
 export default function DashboardScreen() {
@@ -75,46 +86,123 @@ export default function DashboardScreen() {
 
   async function handleCreateHabit(name: string) {
     if (!token) return;
-    await api.createHabit(token, name);
-    await loadProgress(false);
+    const tempId = `temp-${Date.now()}`;
+    const optimisticHabit = {
+      id: tempId,
+      name,
+      currentStreak: 0,
+      longestStreak: 0,
+      completedToday: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const previous = progress;
+    setProgress((prev) =>
+      prev ? { ...prev, habits: [...prev.habits, optimisticHabit] } : prev
+    );
+    try {
+      const { habit } = await api.createHabit(token, name);
+      setProgress((prev) =>
+        prev
+          ? {
+              ...prev,
+              habits: prev.habits.map((h) => (h.id === tempId ? habit : h)),
+            }
+          : prev
+      );
+    } catch (err) {
+      setProgress(previous);
+      throw err;
+    }
   }
 
   async function handleUpdateHabit(id: string, name: string) {
     if (!token) return;
-    await api.updateHabit(token, id, name);
-    await loadProgress(false);
+    const previous = progress;
+    setProgress((prev) =>
+      prev
+        ? {
+            ...prev,
+            habits: prev.habits.map((h) => (h.id === id ? { ...h, name } : h)),
+          }
+        : prev
+    );
+    try {
+      const { habit } = await api.updateHabit(token, id, name);
+      setProgress((prev) =>
+        prev
+          ? {
+              ...prev,
+              habits: prev.habits.map((h) => (h.id === id ? habit : h)),
+            }
+          : prev
+      );
+    } catch (err) {
+      setProgress(previous);
+      throw err;
+    }
   }
 
   async function handleDeleteHabit(id: string) {
     if (!token) return;
+    const previous = progress;
+    setProgress((prev) =>
+      prev ? { ...prev, habits: prev.habits.filter((h) => h.id !== id) } : prev
+    );
     try {
       await api.deleteHabit(token, id);
-      await loadProgress(false);
     } catch (err) {
+      setProgress(previous);
       handleApiError(err);
     }
   }
 
   async function handleCompleteHabit(habitId: string) {
-    if (!token || completingHabitId) return;
-    setCompletingHabitId(habitId);
+    if (!token || completingHabitId || !progress) return;
+    if (habitId.startsWith('temp-')) return;
+
+    const previous = progress;
+    const prevStage = progress.characterStage;
+    const nextTotalXp = progress.totalXp + 10;
+    const nextLevel = Math.floor(nextTotalXp / 100) + 1;
+    const nextStage = getStageForLevel(nextLevel);
+    const nextStreak = progress.completedToday
+      ? progress.currentStreak
+      : progress.currentStreak + 1;
+
+    // Instant 0ms optimistic update
+    setProgress({
+      ...progress,
+      totalXp: nextTotalXp,
+      currentLevel: nextLevel,
+      xpIntoLevel: nextTotalXp % 100,
+      characterStage: nextStage,
+      currentStreak: nextStreak,
+      longestStreak: Math.max(progress.longestStreak, nextStreak),
+      completedToday: true,
+      habits: progress.habits.map((h) =>
+        h.id === habitId
+          ? { ...h, completedToday: true, currentStreak: h.currentStreak + 1 }
+          : h
+      ),
+    });
+    setCelebrationCount((c) => c + 1);
     setError(null);
+
+    if (nextLevel > progress.currentLevel) {
+      setLevelUpState({
+        visible: true,
+        newLevel: nextLevel,
+        evolved: nextStage !== prevStage,
+      });
+    }
+
     try {
-      const prevStage = progress?.characterStage ?? 'Beginner';
       const result = await api.completeHabit(token, habitId);
       setProgress(result.progress);
-      setCelebrationCount((c) => c + 1);
-
-      if (result.leveledUp) {
-        setLevelUpState({
-          visible: true,
-          newLevel: result.progress.currentLevel,
-          evolved: result.progress.characterStage !== prevStage,
-        });
-      }
     } catch (err) {
+      setProgress(previous);
       handleApiError(err);
-      await loadProgress(false);
     } finally {
       setCompletingHabitId(null);
     }
@@ -122,8 +210,11 @@ export default function DashboardScreen() {
 
   if (isLoading && !progress) {
     return (
-      <LinearGradient colors={[Colors.bgDeep, Colors.bgMid]} style={styles.center}>
-        <ActivityIndicator size="large" color={Colors.accentPurple} />
+      <LinearGradient
+        colors={[Colors.bgDeep, Colors.bgMid, Colors.bgLight]}
+        style={styles.center}
+      >
+        <ActivityIndicator size="large" color={Colors.accentOrchid} />
         <Text style={styles.loadingText}>Summoning your hero...</Text>
       </LinearGradient>
     );
@@ -135,7 +226,10 @@ export default function DashboardScreen() {
   const stage = progress?.characterStage ?? 'Beginner';
 
   return (
-    <LinearGradient colors={[Colors.bgDeep, Colors.bgMid]} style={styles.flex}>
+    <LinearGradient
+      colors={[Colors.bgDeep, Colors.bgMid, Colors.bgLight]}
+      style={styles.flex}
+    >
       <SafeAreaView style={styles.flex}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -143,7 +237,7 @@ export default function DashboardScreen() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={() => loadProgress(true)}
-              tintColor={Colors.accentPurple}
+              tintColor={Colors.accentOrchid}
             />
           }
         >
@@ -151,10 +245,12 @@ export default function DashboardScreen() {
           <View style={styles.profileBar}>
             <View style={styles.profileLeft}>
               <LinearGradient
-                colors={[Colors.accentPurple, Colors.accentBlue]}
+                colors={[Colors.accentPurple, Colors.accentMagenta]}
                 style={styles.avatarCircle}
               >
-                <Text style={styles.avatarInitials}>{getInitials(user?.fullName)}</Text>
+                <Text style={styles.avatarInitials}>
+                  {getInitials(user?.fullName)}
+                </Text>
               </LinearGradient>
               <View>
                 <Text style={styles.profileName} numberOfLines={1}>
@@ -168,7 +264,11 @@ export default function DashboardScreen() {
               onPress={logout}
               style={({ pressed }) => [styles.logoutBtn, pressed && { opacity: 0.8 }]}
             >
-              <Ionicons name="log-out-outline" size={17} color={Colors.textSecondary} />
+              <Ionicons
+                name="log-out-outline"
+                size={16}
+                color={Colors.textSecondary}
+              />
               <Text style={styles.logoutText}>Logout</Text>
             </Pressable>
           </View>
@@ -180,28 +280,38 @@ export default function DashboardScreen() {
             </View>
           ) : null}
 
-          {/* 2. Streak Card */}
-          <View style={styles.streakCard}>
-            <View style={styles.streakMain}>
-              <View style={styles.flameCircle}>
-                <Ionicons name="flame" size={28} color={Colors.accentFlame} />
+          {/* 2. Streak Stats Strip */}
+          <View style={styles.statsRow}>
+            <View style={styles.statCard}>
+              <View style={styles.statIconWrap}>
+                <Ionicons name="flame" size={22} color={Colors.accentFlame} />
               </View>
               <View>
-                <Text style={styles.streakLabel}>DAILY STREAK</Text>
-                <Text style={styles.streakValue}>
+                <Text style={styles.statLabel}>DAILY STREAK</Text>
+                <Text style={styles.statValue}>
                   {currentStreak} {currentStreak === 1 ? 'Day' : 'Days'}
                 </Text>
               </View>
             </View>
 
-            <View style={styles.bestBox}>
-              <Ionicons name="trophy-outline" size={15} color={Colors.accentGold} />
-              <Text style={styles.bestText}>Best: {longestStreak}</Text>
+            <View style={styles.statCard}>
+              <View style={[styles.statIconWrap, styles.trophyIconWrap]}>
+                <Ionicons name="trophy" size={20} color={Colors.accentOrchid} />
+              </View>
+              <View>
+                <Text style={styles.statLabel}>BEST STREAK</Text>
+                <Text style={styles.statValue}>
+                  {longestStreak} {longestStreak === 1 ? 'Day' : 'Days'}
+                </Text>
+              </View>
             </View>
           </View>
 
           {/* 3. RPG Character & XP Progress */}
-          <View style={styles.heroCard}>
+          <LinearGradient
+            colors={[Colors.cardElevated, Colors.card]}
+            style={styles.heroCard}
+          >
             <RpgCharacter
               stage={stage}
               level={level}
@@ -216,7 +326,7 @@ export default function DashboardScreen() {
               xpForNextLevel={progress?.xpForNextLevel ?? 100}
               totalXp={progress?.totalXp ?? 0}
             />
-          </View>
+          </LinearGradient>
 
           {/* 4. Multi-Habit Daily Tasks */}
           <HabitCard
@@ -267,7 +377,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   profileLeft: {
     flexDirection: 'row',
@@ -294,25 +404,26 @@ const styles = StyleSheet.create({
     maxWidth: 180,
   },
   profileSub: {
-    color: Colors.textSecondary,
+    color: Colors.accentOrchid,
     fontSize: 12,
+    fontWeight: '600',
     marginTop: 1,
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     backgroundColor: Colors.cardElevated,
     borderWidth: 1,
     borderColor: Colors.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: Radii.md,
+    borderRadius: Radii.full,
   },
   logoutText: {
     color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
   },
   errorBanner: {
     flexDirection: 'row',
@@ -320,70 +431,57 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: Colors.dangerSoft,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.4)',
+    borderColor: 'rgba(244, 63, 94, 0.45)',
     borderRadius: Radii.md,
     padding: 12,
   },
   errorBannerText: {
-    color: '#FCA5A5',
+    color: '#FDA4AF',
     fontSize: 13,
     flex: 1,
   },
-  streakCard: {
+  statsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  statCard: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
     backgroundColor: Colors.card,
     borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: Colors.border,
-    padding: Spacing.md,
+    padding: 12,
   },
-  streakMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  flameCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
+  statIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: Colors.accentFlameSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255, 122, 47, 0.35)',
+    borderColor: 'rgba(245, 158, 11, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  streakLabel: {
+  trophyIconWrap: {
+    backgroundColor: Colors.accentVioletSoft,
+    borderColor: Colors.accentViolet,
+  },
+  statLabel: {
     color: Colors.textMuted,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     letterSpacing: 1,
   },
-  streakValue: {
+  statValue: {
     color: Colors.textPrimary,
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '800',
-    marginTop: 2,
-  },
-  bestBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.3)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radii.full,
-  },
-  bestText: {
-    color: Colors.accentGold,
-    fontSize: 12,
-    fontWeight: '700',
+    marginTop: 1,
   },
   heroCard: {
-    backgroundColor: Colors.card,
     borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: Colors.border,

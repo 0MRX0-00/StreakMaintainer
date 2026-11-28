@@ -2,7 +2,6 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { getEnv } from '../config/env';
-import { User } from '../models/User';
 import { ApiError } from '../utils/ApiError';
 
 export interface AuthenticatedRequest extends Request {
@@ -44,11 +43,6 @@ export async function requireAuth(
 
     if (!decoded.sub || !mongoose.Types.ObjectId.isValid(decoded.sub)) {
       throw new ApiError(401, 'Invalid authentication token payload');
-    }
-
-    const userExists = await User.exists({ _id: decoded.sub });
-    if (!userExists) {
-      throw new ApiError(401, 'User account no longer exists');
     }
 
     req.userId = decoded.sub;

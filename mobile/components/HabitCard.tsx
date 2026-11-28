@@ -47,14 +47,12 @@ export function HabitCard({
       return;
     }
     setFormError(null);
-    setIsSaving(true);
+    setNewName('');
     try {
       await onCreateHabit(trimmed);
-      setNewName('');
     } catch (err) {
+      setNewName(trimmed);
       setFormError(err instanceof Error ? err.message : 'Failed to add task');
-    } finally {
-      setIsSaving(false);
     }
   }
 
@@ -72,14 +70,12 @@ export function HabitCard({
       return;
     }
     setFormError(null);
-    setIsSaving(true);
+    const targetId = editingHabit.id;
+    setEditingHabit(null);
     try {
-      await onUpdateHabit(editingHabit.id, trimmed);
-      setEditingHabit(null);
+      await onUpdateHabit(targetId, trimmed);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to update task');
-    } finally {
-      setIsSaving(false);
     }
   }
 
@@ -95,7 +91,7 @@ export function HabitCard({
     }
     Alert.alert(
       'Delete Daily Task',
-      `Delete "${habit.name}"? Your total XP, level, and longest streak will remain saved.`,
+      `Delete "${habit.name}"? Your XP, level, and longest streak will remain saved.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -112,7 +108,7 @@ export function HabitCard({
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionLabel}>TODAY&apos;S DAILY TASKS</Text>
+        <Text style={styles.sectionLabel}>TODAY&apos;S QUESTS</Text>
         {habits.length > 0 ? (
           <View style={styles.countPill}>
             <Text style={styles.countText}>
@@ -122,13 +118,12 @@ export function HabitCard({
         ) : null}
       </View>
 
-      {/* Add new task bar */}
       <View style={styles.addRow}>
         <TextInput
           style={styles.addInput}
           value={newName}
           onChangeText={setNewName}
-          placeholder="Add a daily task (e.g. Solve 1 LeetCode)"
+          placeholder="Add a daily task..."
           placeholderTextColor={Colors.textMuted}
           maxLength={120}
           returnKeyType="done"
@@ -136,18 +131,19 @@ export function HabitCard({
         />
         <Pressable
           style={({ pressed }) => [
-            styles.addBtn,
-            pressed && styles.pressed,
-            isSaving && styles.disabledBtn,
+            styles.addBtnWrap,
+            pressed && { transform: [{ scale: 0.96 }] },
           ]}
           onPress={handleCreate}
-          disabled={isSaving}
         >
-          {isSaving && !editingHabit ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
-          ) : (
+          <LinearGradient
+            colors={[Colors.accentPurple, Colors.accentMagenta]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.addBtn}
+          >
             <Ionicons name="add" size={22} color="#FFFFFF" />
-          )}
+          </LinearGradient>
         </Pressable>
       </View>
 
@@ -157,23 +153,25 @@ export function HabitCard({
 
       {habits.length === 0 ? (
         <Text style={styles.emptySubtitle}>
-          Add one or more daily tasks above to start earning +10 XP per task!
+          Add your daily quests above to earn +10 XP for every task you complete!
         </Text>
       ) : (
         <View style={styles.listWrap}>
           {habits.map((habit) => {
             const isCompleting = completingHabitId === habit.id;
             return (
-              <View key={habit.id} style={styles.habitItem}>
+              <View
+                key={habit.id}
+                style={[
+                  styles.habitItem,
+                  habit.completedToday && styles.habitItemDone,
+                ]}
+              >
                 <View style={styles.habitTop}>
                   <View style={styles.habitInfo}>
                     <Text style={styles.habitTitle}>{habit.name}</Text>
                     <View style={styles.streakBadge}>
-                      <Ionicons
-                        name="flame"
-                        size={13}
-                        color={Colors.accentFlame}
-                      />
+                      <Ionicons name="flame" size={12} color={Colors.accentOrchid} />
                       <Text style={styles.streakBadgeText}>
                         {habit.currentStreak}d streak
                       </Text>
@@ -191,7 +189,7 @@ export function HabitCard({
                     >
                       <Ionicons
                         name="pencil"
-                        size={15}
+                        size={14}
                         color={Colors.textSecondary}
                       />
                     </Pressable>
@@ -205,7 +203,7 @@ export function HabitCard({
                     >
                       <Ionicons
                         name="trash-outline"
-                        size={15}
+                        size={14}
                         color={Colors.danger}
                       />
                     </Pressable>
@@ -223,8 +221,8 @@ export function HabitCard({
                   <LinearGradient
                     colors={
                       habit.completedToday
-                        ? ['#166534', '#14532D']
-                        : [Colors.accentFlame, '#EA580C']
+                        ? ['#065F46', '#047857']
+                        : [Colors.accentPurple, Colors.accentMagenta]
                     }
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
@@ -240,7 +238,7 @@ export function HabitCard({
                               ? 'checkmark-done-circle'
                               : 'flash'
                           }
-                          size={18}
+                          size={17}
                           color="#FFFFFF"
                         />
                         <Text style={styles.doneBtnText}>
@@ -271,7 +269,7 @@ export function HabitCard({
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Edit Daily Task</Text>
+            <Text style={styles.modalTitle}>Edit Daily Quest</Text>
             <TextInput
               style={styles.input}
               value={editName}
@@ -296,11 +294,7 @@ export function HabitCard({
                 onPress={handleSaveEdit}
                 disabled={isSaving}
               >
-                {isSaving ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Text style={styles.saveBtnText}>Save Changes</Text>
-                )}
+                <Text style={styles.saveBtnText}>Save</Text>
               </Pressable>
             </View>
           </View>
@@ -325,21 +319,21 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionLabel: {
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
     fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    fontWeight: '800',
+    letterSpacing: 1.4,
   },
   countPill: {
-    backgroundColor: 'rgba(124, 92, 255, 0.16)',
+    backgroundColor: Colors.accentVioletSoft,
     borderWidth: 1,
-    borderColor: 'rgba(124, 92, 255, 0.35)',
+    borderColor: Colors.accentViolet,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: Radii.full,
   },
   countText: {
-    color: '#C4B5FD',
+    color: Colors.accentLavender,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -359,31 +353,36 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontSize: 14,
   },
+  addBtnWrap: {
+    borderRadius: Radii.md,
+    overflow: 'hidden',
+  },
   addBtn: {
     width: 46,
     height: 46,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.accentPurple,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptySubtitle: {
-    color: Colors.textSecondary,
+    color: Colors.textMuted,
     fontSize: 13,
     lineHeight: 19,
     marginTop: 12,
   },
   listWrap: {
-    marginTop: 14,
-    gap: 12,
+    marginTop: 12,
+    gap: 10,
   },
   habitItem: {
-    backgroundColor: Colors.bgMid,
+    backgroundColor: Colors.cardElevated,
     borderRadius: Radii.md,
     borderWidth: 1,
     borderColor: Colors.border,
     padding: 12,
     gap: 10,
+  },
+  habitItemDone: {
+    borderColor: 'rgba(16, 185, 129, 0.4)',
   },
   habitTop: {
     flexDirection: 'row',
@@ -397,22 +396,22 @@ const styles = StyleSheet.create({
   },
   habitTitle: {
     color: Colors.textPrimary,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    lineHeight: 22,
+    lineHeight: 21,
   },
   streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 4,
-    backgroundColor: Colors.accentFlameSoft,
+    backgroundColor: Colors.accentVioletSoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: Radii.full,
   },
   streakBadgeText: {
-    color: Colors.accentFlame,
+    color: Colors.accentLavender,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -423,7 +422,7 @@ const styles = StyleSheet.create({
   iconBtn: {
     padding: 6,
     borderRadius: Radii.sm,
-    backgroundColor: Colors.cardElevated,
+    backgroundColor: Colors.bgMid,
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -432,7 +431,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   doneBtn: {
-    paddingVertical: 12,
+    paddingVertical: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -473,14 +472,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   pressed: {
-    opacity: 0.85,
-  },
-  disabledBtn: {
-    opacity: 0.6,
+    opacity: 0.8,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(5, 7, 15, 0.78)',
+    backgroundColor: 'rgba(9, 4, 20, 0.85)',
     justifyContent: 'center',
     padding: Spacing.lg,
   },
@@ -488,7 +484,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderRadius: Radii.lg,
     borderWidth: 1,
-    borderColor: Colors.borderActive,
+    borderColor: Colors.accentViolet,
     padding: Spacing.lg,
   },
   modalTitle: {
@@ -514,7 +510,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   saveBtn: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingVertical: 11,
     borderRadius: Radii.md,
     backgroundColor: Colors.accentPurple,

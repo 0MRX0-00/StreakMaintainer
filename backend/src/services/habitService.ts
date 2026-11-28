@@ -86,9 +86,12 @@ export async function getHabits(
   const { todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
-  await migrateLegacyHabitIfNeeded(objectUserId);
-
   const habits = await Habit.find({ userId: objectUserId }).sort({ createdAt: 1 });
+  if (habits.length === 0) {
+    await migrateLegacyHabitIfNeeded(objectUserId);
+    const migrated = await Habit.find({ userId: objectUserId }).sort({ createdAt: 1 });
+    return migrated.map((h) => toHabitDTO(h, todayKey, yesterdayKey));
+  }
   return habits.map((h) => toHabitDTO(h, todayKey, yesterdayKey));
 }
 
@@ -102,8 +105,6 @@ export async function createHabit(
   const tz = resolveTimezone(timezone);
   const { todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
-
-  await migrateLegacyHabitIfNeeded(objectUserId);
 
   const habit = await Habit.create({
     userId: objectUserId,

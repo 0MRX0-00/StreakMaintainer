@@ -61,7 +61,10 @@ export default function RegisterScreen() {
   }
 
   return (
-    <LinearGradient colors={[Colors.bgDeep, Colors.bgMid]} style={styles.flex}>
+    <LinearGradient
+      colors={[Colors.bgDeep, Colors.bgMid, Colors.bgLight]}
+      style={styles.flex}
+    >
       <SafeAreaView style={styles.flex}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -73,7 +76,7 @@ export default function RegisterScreen() {
           >
             <View style={styles.header}>
               <View style={styles.iconBadge}>
-                <Ionicons name="shield-checkmark" size={28} color={Colors.accentBlue} />
+                <Ionicons name="shield-checkmark" size={28} color={Colors.accentOrchid} />
               </View>
               <Text style={styles.title}>Begin Your Quest</Text>
               <Text style={styles.subtitle}>
@@ -139,7 +142,7 @@ export default function RegisterScreen() {
                 ]}
               >
                 <LinearGradient
-                  colors={[Colors.accentPurple, Colors.accentBlue]}
+                  colors={[Colors.accentPurple, Colors.accentMagenta]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.submitBtn}
@@ -183,9 +186,9 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 18,
-    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    backgroundColor: Colors.accentVioletSoft,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.35)',
+    borderColor: Colors.accentViolet,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -254,7 +257,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   footerLink: {
-    color: Colors.accentBlue,
+    color: Colors.accentOrchid,
     fontSize: 14,
     fontWeight: '700',
   },

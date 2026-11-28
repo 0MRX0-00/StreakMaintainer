@@ -22,7 +22,7 @@ export function XpProgressBar({
   useEffect(() => {
     Animated.timing(widthAnim, {
       toValue: ratio,
-      duration: 450,
+      duration: 220,
       useNativeDriver: false,
     }).start();
   }, [ratio, widthAnim]);
@@ -53,7 +53,7 @@ export function XpProgressBar({
       <View style={styles.track}>
         <Animated.View style={[styles.fillWrap, { width: barWidth }]}>
           <LinearGradient
-            colors={[Colors.accentPurple, Colors.accentBlue]}
+            colors={[Colors.accentPurple, Colors.accentOrchid]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.fillGradient}
@@ -67,7 +67,7 @@ export function XpProgressBar({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    marginTop: Spacing.sm,
+    marginTop: Spacing.xs,
   },
   headerRow: {
     flexDirection: 'row',
@@ -76,15 +76,15 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   levelPill: {
-    backgroundColor: 'rgba(124, 92, 255, 0.18)',
-    borderColor: 'rgba(124, 92, 255, 0.45)',
+    backgroundColor: Colors.accentVioletSoft,
+    borderColor: Colors.accentViolet,
     borderWidth: 1,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 4,
-    borderRadius: Radii.sm,
+    borderRadius: Radii.full,
   },
   levelText: {
-    color: '#C4B5FD',
+    color: Colors.accentLavender,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1,
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   track: {
     height: 12,
     borderRadius: Radii.full,
-    backgroundColor: '#0B0F1E',
+    backgroundColor: Colors.bgDeep,
     borderWidth: 1,
     borderColor: Colors.border,
     overflow: 'hidden',
