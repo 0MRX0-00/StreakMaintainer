@@ -161,6 +161,7 @@ export function useStreakStore() {
   );
   const [justEarnedStreakEvent, setJustEarnedStreakEvent] =
     useState<StreakCelebrationEvent | null>(null);
+  const [taskPopBurst, setTaskPopBurst] = useState(0);
 
   const stateRef = useRef<PersistedStreakState>(state);
   const todayKeyRef = useRef<string>(todayKey);
@@ -302,9 +303,10 @@ export function useStreakStore() {
       const prevTodayLog = prev.logs[activeDate];
       if (!prevTodayLog) return;
 
-      const targetExists = prevTodayLog.tasks.some((task) => task.id === id);
-      if (!targetExists) return;
+      const targetTask = prevTodayLog.tasks.find((task) => task.id === id);
+      if (!targetTask) return;
 
+      const wasCompleted = targetTask.completed;
       const wasStreakDay = prevTodayLog.isStreakDay;
       const nextTasks = prevTodayLog.tasks.map((task) =>
         task.id === id ? { ...task, completed: !task.completed } : task,
@@ -316,6 +318,10 @@ export function useStreakStore() {
         ...prev,
         logs: nextLogs,
       });
+
+      if (!wasCompleted) {
+        setTaskPopBurst((count) => count + 1);
+      }
 
       if (!wasStreakDay && nextTodayLog.isStreakDay) {
         const { year, month } = selectedMonthRef.current;
@@ -582,6 +588,7 @@ export function useStreakStore() {
     recentDays,
     reminderSettings: state.reminderSettings,
     justEarnedStreakEvent,
+    taskPopBurst,
     addTask,
     toggleTask,
     updateTask,

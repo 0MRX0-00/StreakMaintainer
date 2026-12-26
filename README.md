@@ -4,16 +4,16 @@ A local-first, **Obsidian + Ember + Emerald** glassmorphic daily habit and strea
 
 ## Download Android App (APK)
 
-Install **StreakForge v2.0.0** directly on Android as a standalone, **100% offline** app (all data stays in local device storage):
+Install **StreakForge v2.1.0** directly on Android as a standalone, **100% offline** app (all data stays in local device storage):
 
-- **Direct APK Download:** [StreakForge-v2.0.0.apk](https://github.com/0MRX0-00/StreakMaintainer/releases/download/v2.0.0/StreakForge-v2.0.0.apk)
+- **Direct APK Download:** [StreakForge-v2.1.0.apk](https://github.com/0MRX0-00/StreakMaintainer/releases/download/v2.1.0/StreakForge-v2.1.0.apk)
 - **Latest Release:** [StreakMaintainer Releases (latest)](https://github.com/0MRX0-00/StreakMaintainer/releases/latest)
-- **Release Page:** [v2.0.0 — StreakForge](https://github.com/0MRX0-00/StreakMaintainer/releases/tag/v2.0.0)
+- **Release Page:** [v2.1.0 — StreakForge](https://github.com/0MRX0-00/StreakMaintainer/releases/tag/v2.1.0)
 
 | Property | Value |
 | --- | --- |
 | Package ID | `com.streakforge.app` |
-| Version | `2.0.0` (`versionCode 2`) |
+| Version | `2.1.0` (`versionCode 3`) |
 | Android Compatibility | `minSdk 22` (Android 5.1+) / `targetSdk 34` (Android 14) |
 | Size | `3,449,162` bytes (~3.29 MB) |
 | Signature | `RSA 2048` (`SHA256withRSA`), APK Signature Schemes **v1 + v2 + v3** |
@@ -40,7 +40,7 @@ Install **StreakForge v2.0.0** directly on Android as a standalone, **100% offli
   - **Monthly Completion Trend** Recharts emerald gradient **AreaChart** with responsive axis ticks and SSR-safe mounting.
 - **Daily Task Manager & Recurring Habits**
   - Quick-add form with `Enter` submit, priority levels (`Low` / `Medium` / `High`), and **Repeat Daily** toggle.
-  - Live progress bar with exact completion copy and instant celebration toast + deterministic CSS confetti burst when earning a streak day.
+  - Live progress bar with exact completion copy, colorful confetti poppers on every task completion, and an instant celebration toast + grand confetti burst when earning a streak day.
   - Accessible checkboxes, inline edit (`Enter` to save, `Esc` to cancel), interactive `Daily` / `Once` recurring toggle, and touch-friendly delete controls.
   - Recurring templates automatically materialize into today on app load and midnight rollover without duplicating items or mutating past history.
 - **Native Android Local Notifications & Smart Reminders**
@@ -51,7 +51,6 @@ Install **StreakForge v2.0.0** directly on Android as a standalone, **100% offli
   - Dedicated Android notification channels: **`streakforge_reminder_sound`** with custom PCM chime (`streak_chime.wav`) and **`streakforge_reminder_silent`** with a genuinely silent PCM tone (`silent_tone.wav`) so silent mode never falls back to the system ringtone.
   - Monochrome white notification icon (`ic_stat_flame`) tinted with ember accent (`#f97316`).
   - **Smart suppression** automatically skips today's reminder when today is already 100% complete while keeping upcoming days scheduled.
-  - **Test Reminder** preview (`ID 9999`) fires immediately without marking today's real reminder as sent (`lastNotifiedDate` stays unchanged).
   - Clean web fallback using the **Web Notification API** (with optional Web Audio chime) and a dismissible **In-App Reminder Banner**.
 
 ## Project Structure
@@ -62,8 +61,8 @@ app/
   layout.tsx                 # Root dark-mode layout and metadata
   page.tsx                   # Client dashboard assembling tabs, store, reminders, and UI
 components/
-  CelebrationToast.tsx       # 100% streak toast with deterministic CSS confetti burst
-  InAppReminderBanner.tsx    # Dismissible reminder banner & test preview badge
+  CelebrationToast.tsx       # Task-completion poppers & 100% streak celebration toast
+  InAppReminderBanner.tsx    # Dismissible in-app reminder banner
   KpiHeader.tsx              # Hero streak ring, tier milestones, 7-day strip & KPI cards
   MobileNavBar.tsx           # 3-tab glassmorphic mobile bottom nav (Today/Insights/Reminders)
   MonthlyHeatmap.tsx         # Single-month 5-level glowing Sun–Sat activity heatmap
@@ -71,7 +70,7 @@ components/
   ReminderSettingsModal.tsx  # Modal & inline Reminders view for schedule & permissions
   TaskManager.tsx            # Daily task list, progress bar, quick-add & inline edit
 hooks/
-  useDailyReminder.ts        # Native/web scheduling, permission sync, chime & test preview
+  useDailyReminder.ts        # Native/web scheduling, permission sync & chime playback
   useStreakStore.ts          # Client state, localStorage hydration, midnight rollover
 lib/
   nativeNotifications.ts     # Capacitor Android channels, permissions & rolling 7-day alarms

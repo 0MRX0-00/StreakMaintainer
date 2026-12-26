@@ -31,16 +31,9 @@ export function InAppReminderBanner({
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-semibold text-[#f1f5f9]">
-              {activeBanner.title}
-            </p>
-            {activeBanner.isTest && (
-              <span className="rounded-full border border-[#f97316]/45 bg-[#f97316]/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#fb923c]">
-                TEST PREVIEW
-              </span>
-            )}
-          </div>
+          <p className="text-sm font-semibold text-[#f1f5f9]">
+            {activeBanner.title}
+          </p>
           <p className="mt-0.5 text-xs leading-relaxed text-[#94a3b8]">
             {activeBanner.body}
           </p>

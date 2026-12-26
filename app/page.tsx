@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { CelebrationToast } from '@/components/CelebrationToast';
+import { CelebrationToast, ConfettiPoppers } from '@/components/CelebrationToast';
 import { InAppReminderBanner } from '@/components/InAppReminderBanner';
 import { HeroStreakCard, KpiBentoCards, TopBar } from '@/components/KpiHeader';
 import { MobileNavBar, type MobileTab } from '@/components/MobileNavBar';
@@ -260,7 +260,6 @@ export default function HomePage() {
               runtimeInfo={reminder.runtimeInfo}
               onRequestPermission={reminder.requestPermission}
               onOpenExactAlarmSettings={reminder.openExactAlarmSettings}
-              onTestReminder={reminder.triggerTestReminder}
               variant="inline"
             />
           </div>
@@ -297,9 +296,11 @@ export default function HomePage() {
         runtimeInfo={reminder.runtimeInfo}
         onRequestPermission={reminder.requestPermission}
         onOpenExactAlarmSettings={reminder.openExactAlarmSettings}
-        onTestReminder={reminder.triggerTestReminder}
         variant="modal"
       />
+
+      {/* Task Completion Confetti Poppers */}
+      <ConfettiPoppers burstId={store.taskPopBurst} />
 
       {/* Celebration Toast */}
       <CelebrationToast

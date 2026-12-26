@@ -87,7 +87,6 @@ export interface StreakCelebrationEvent {
 export interface ReminderBanner {
   title: string;
   body: string;
-  isTest: boolean;
 }
 
 export type ReminderPermissionStatus =

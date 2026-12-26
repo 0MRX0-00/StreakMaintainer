@@ -23,14 +23,12 @@ import {
   shouldTriggerReminder,
 } from '@/lib/streakEngine';
 import {
-  TEST_NOTIFICATION_ID,
   checkExactAlarmPermission,
   checkNativeNotificationPermission,
   getRuntimePlatform,
   isNativeNotificationsRuntime,
   openExactAlarmSettings as openNativeExactAlarmSettings,
   requestNativeNotificationPermission,
-  sendNativeTestNotification,
   syncNativeDailyReminders,
 } from '@/lib/nativeNotifications';
 
@@ -256,18 +254,13 @@ export function useDailyReminder({
         notification.extra && typeof notification.extra === 'object'
           ? (notification.extra as { dateKey?: unknown; type?: unknown })
           : undefined;
-      const isTest =
-        notification.id === TEST_NOTIFICATION_ID ||
-        extra?.type === 'test-reminder';
 
       const current = latestRef.current;
       const fallback = getReminderMessage(current.metrics, current.todayLog);
       const title = notification.title || fallback.title;
       const body = notification.body || fallback.body;
 
-      setActiveBanner({ title, body, isTest });
-
-      if (isTest) return;
+      setActiveBanner({ title, body });
 
       const notificationDateKey =
         typeof extra?.dateKey === 'string' ? extra.dateKey : current.todayKey;
@@ -309,14 +302,14 @@ export function useDailyReminder({
     }
   }, [todayKey, settings.lastNotifiedDate]);
 
-  // Clear stale non-test reminder banners when today hits 100%, reminders are disabled,
-  // or the local calendar day rolls over. Test preview banners remain until dismissed.
+  // Clear stale reminder banners when today hits 100%, reminders are disabled,
+  // or the local calendar day rolls over.
   useEffect(() => {
     const dayChanged = prevTodayKeyRef.current !== todayKey;
     prevTodayKeyRef.current = todayKey;
 
     if (todayLog.isStreakDay || !settings.enabled || dayChanged) {
-      setActiveBanner((prev) => (prev && !prev.isTest ? null : prev));
+      setActiveBanner(null);
     }
   }, [todayLog.isStreakDay, settings.enabled, todayKey]);
 
@@ -378,7 +371,7 @@ export function useDailyReminder({
     if (!current.isNative) {
       fireWebNotification(title, body);
     }
-    setActiveBanner({ title, body, isTest: false });
+    setActiveBanner({ title, body });
     if (current.settings.soundEnabled) {
       void playGentleChime();
     }
@@ -446,40 +439,6 @@ export function useDailyReminder({
     setActiveBanner(null);
   }, []);
 
-  const triggerTestReminder = useCallback(async (): Promise<void> => {
-    const current = latestRef.current;
-    const { title, body } = getReminderMessage(current.metrics, current.todayLog);
-
-    if (isNativeNotificationsRuntime()) {
-      let effectivePermission = current.permissionStatus;
-      if (effectivePermission === 'default') {
-        effectivePermission = await requestPermission();
-      }
-
-      const sent =
-        effectivePermission === 'granted'
-          ? await sendNativeTestNotification(
-              title,
-              body,
-              current.settings.soundEnabled,
-            )
-          : false;
-
-      setActiveBanner({ title, body, isTest: true });
-      // Avoid double audio when the native notification channel plays the chime.
-      if (!sent && current.settings.soundEnabled) {
-        void playGentleChime();
-      }
-      return;
-    }
-
-    fireWebNotification(title, body);
-    setActiveBanner({ title, body, isTest: true });
-    if (current.settings.soundEnabled) {
-      void playGentleChime();
-    }
-  }, [requestPermission]);
-
   const previewNextFireAt = useMemo(() => {
     if (!settings.enabled) return null;
     if (isNative && syncedNextFireAt) return syncedNextFireAt;
@@ -535,7 +494,6 @@ export function useDailyReminder({
     openExactAlarmSettings,
     activeBanner,
     dismissBanner,
-    triggerTestReminder,
   };
 }
 

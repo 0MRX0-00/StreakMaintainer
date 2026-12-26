@@ -192,6 +192,26 @@ body {
   }
 }
 
+@keyframes popper-burst {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(0.35) rotate(0deg);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(var(--pop-x1, 60px), var(--pop-y1, -180px), 0)
+      scale(1.1) rotate(var(--pop-r1, 200deg));
+  }
+  72% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--pop-x2, 110px), var(--pop-y2, 220px), 0)
+      scale(0.8) rotate(var(--pop-r2, 560deg));
+  }
+}
+
 .animate-flame-active {
   animation: flame-active-glow 2.4s ease-in-out infinite;
 }
@@ -233,6 +253,10 @@ body {
   animation: confetti-fall var(--confetti-duration, 2.8s) cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
 }
 
+.animate-popper-burst {
+  animation: popper-burst var(--pop-duration, 1.85s) cubic-bezier(0.18, 0.72, 0.34, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-flame-active,
   .animate-flame-pending,
@@ -241,7 +265,8 @@ body {
   .animate-checkbox-pop,
   .animate-fade-up,
   .animate-toast-slide-in,
-  .animate-confetti-fall {
+  .animate-confetti-fall,
+  .animate-popper-burst {
     animation: none !important;
   }
 

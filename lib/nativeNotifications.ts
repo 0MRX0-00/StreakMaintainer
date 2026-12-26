@@ -17,7 +17,6 @@ export const CHANNEL_SILENT_ID = 'streakforge_reminder_silent';
 export const DAILY_REMINDER_IDS = [
   1001, 1002, 1003, 1004, 1005, 1006, 1007,
 ] as const;
-export const TEST_NOTIFICATION_ID = 9999;
 
 /**
  * Sound filename matching `res/raw/streak_chime.wav`.
@@ -223,61 +222,5 @@ export async function syncNativeDailyReminders(
     };
   } catch {
     return { scheduledCount: 0, nextFireAt: null };
-  }
-}
-
-export async function sendNativeTestNotification(
-  title: string,
-  body: string,
-  soundEnabled: boolean,
-): Promise<boolean> {
-  if (!isNativeNotificationsRuntime()) return false;
-
-  try {
-    await ensureAndroidChannels();
-
-    try {
-      await LocalNotifications.cancel({
-        notifications: [{ id: TEST_NOTIFICATION_ID }],
-      });
-    } catch {
-      // Ignore cancel errors for missing notification.
-    }
-
-    const platform = getRuntimePlatform();
-    const soundFile =
-      platform === 'android'
-        ? soundEnabled
-          ? REMINDER_SOUND_FILE
-          : SILENT_SOUND_FILE
-        : soundEnabled
-          ? REMINDER_SOUND_FILE
-          : undefined;
-
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          id: TEST_NOTIFICATION_ID,
-          title,
-          body,
-          schedule: {
-            at: new Date(Date.now() + 1500),
-            allowWhileIdle: true,
-          },
-          channelId: soundEnabled ? CHANNEL_SOUND_ID : CHANNEL_SILENT_ID,
-          smallIcon: 'ic_stat_flame',
-          iconColor: '#f97316',
-          autoCancel: true,
-          extra: {
-            type: 'test-reminder',
-          },
-          ...(soundFile ? { sound: soundFile } : {}),
-        },
-      ],
-    });
-
-    return true;
-  } catch {
-    return false;
   }
 }

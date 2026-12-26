@@ -4,9 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   AlarmClock,
   Bell,
-  BellRing,
   CalendarClock,
-  Check,
   Clock,
   ShieldAlert,
   ShieldCheck,
@@ -36,7 +34,6 @@ export interface ReminderSettingsModalProps {
   runtimeInfo: ReminderRuntimeInfo;
   onRequestPermission: () => Promise<ReminderPermissionStatus>;
   onOpenExactAlarmSettings: () => Promise<void>;
-  onTestReminder: () => Promise<void>;
   variant?: 'modal' | 'inline';
 }
 
@@ -119,11 +116,8 @@ export function ReminderSettingsModal({
   runtimeInfo,
   onRequestPermission,
   onOpenExactAlarmSettings,
-  onTestReminder,
   variant = 'modal',
 }: ReminderSettingsModalProps) {
-  const [testSentFlash, setTestSentFlash] = useState(false);
-  const [sendingTest, setSendingTest] = useState(false);
   const [requestingPermission, setRequestingPermission] = useState(false);
   const [openingExactAlarm, setOpeningExactAlarm] = useState(false);
 
@@ -144,12 +138,6 @@ export function ReminderSettingsModal({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isInline, isOpen, onClose]);
-
-  useEffect(() => {
-    if (!testSentFlash) return;
-    const timer = window.setTimeout(() => setTestSentFlash(false), 2600);
-    return () => window.clearTimeout(timer);
-  }, [testSentFlash]);
 
   if (!isInline && !isOpen) return null;
 
@@ -185,17 +173,6 @@ export function ReminderSettingsModal({
       await onOpenExactAlarmSettings();
     } finally {
       setOpeningExactAlarm(false);
-    }
-  };
-
-  const handleTestClick = async () => {
-    if (sendingTest) return;
-    setSendingTest(true);
-    try {
-      await onTestReminder();
-      setTestSentFlash(true);
-    } finally {
-      setSendingTest(false);
     }
   };
 
@@ -533,38 +510,17 @@ export function ReminderSettingsModal({
       </div>
 
       {/* Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.07] bg-[#0c1018]/50 px-5 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleTestClick}
-            disabled={sendingTest}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#f97316]/45 bg-gradient-to-r from-[#f97316]/20 to-[#f59e0b]/15 px-3.5 py-2 text-xs font-semibold text-[#fb923c] transition-all hover:from-[#f97316]/30 hover:to-[#f59e0b]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316]/50 disabled:cursor-wait disabled:opacity-60"
-          >
-            <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{sendingTest ? 'Sending...' : 'Test Reminder'}</span>
-          </button>
-          {testSentFlash && (
-            <span
-              role="status"
-              aria-live="polite"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#34d399]"
-            >
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Test reminder sent!</span>
-            </span>
-          )}
-        </div>
-        {!isInline && (
+      {!isInline && (
+        <div className="flex items-center justify-end border-t border-white/[0.07] bg-[#0c1018]/50 px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-xl border border-white/[0.1] bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#f1f5f9] transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/60"
+            className="cursor-pointer rounded-xl border border-white/[0.1] bg-white/[0.06] px-5 py-2 text-xs font-semibold text-[#f1f5f9] transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/60"
           >
             Done
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 
