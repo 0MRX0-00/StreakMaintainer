@@ -11,19 +11,33 @@ import type {
   StreakCelebrationEvent,
   Task,
 } from '@/types/streak';
-import { createDemoState } from '@/lib/demoData';
 import { localStorageRepository } from '@/lib/storageRepository';
 import {
+  addDaysToDateKey,
   buildMonthlyTrendSeries,
   buildSingleMonthGrid,
   computeStreakMetrics,
   createEmptyDailyLog,
+  getCompletionPercentage,
   getCurrentLocalHHMM,
   getLocalDateKey,
   parseDateKey,
   recomputeDailyLog,
   shiftMonth,
 } from '@/lib/streakEngine';
+
+export interface RecentDayItem {
+  date: string;
+  label: string;
+  dayNum: number;
+  percentage: number;
+  isStreakDay: boolean;
+  isToday: boolean;
+  totalCount: number;
+}
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   enabled: false,
@@ -105,6 +119,33 @@ function materializeRecurringForDate(
 function getSelectedMonthFromDateKey(dateKey: string): SelectedMonth {
   const { year, month } = parseDateKey(dateKey);
   return { year, month };
+}
+
+function buildRecentDays(
+  logs: Record<string, DailyLog>,
+  todayKey: string,
+  count = 7,
+): RecentDayItem[] {
+  const items: RecentDayItem[] = [];
+  for (let offset = -(count - 1); offset <= 0; offset += 1) {
+    const date = addDaysToDateKey(todayKey, offset);
+    const { year, month, day } = parseDateKey(date);
+    const weekdayIndex = new Date(year, month - 1, day, 12, 0, 0, 0).getDay();
+    const log = logs[date];
+    const completedCount = log?.completedCount ?? 0;
+    const totalCount = log?.totalCount ?? 0;
+
+    items.push({
+      date,
+      label: WEEKDAY_SHORT[weekdayIndex] ?? '',
+      dayNum: day,
+      percentage: getCompletionPercentage(completedCount, totalCount),
+      isStreakDay: Boolean(log?.isStreakDay),
+      isToday: offset === 0,
+      totalCount,
+    });
+  }
+  return items;
 }
 
 export function useStreakStore() {
@@ -442,15 +483,24 @@ export function useStreakStore() {
         ...partial,
       };
 
-      const isRescheduledFutureToday =
+      const nowHHMM = getCurrentLocalHHMM();
+      const timeChangedToUpcoming =
         partial.time !== undefined &&
-        partial.lastNotifiedDate === undefined &&
-        /^([01]\d|2[0-3]):([0-5]\d)$/.test(partial.time) &&
         partial.time !== prev.reminderSettings.time &&
-        partial.time > getCurrentLocalHHMM() &&
-        prev.reminderSettings.lastNotifiedDate === todayKeyRef.current;
+        TIME_HHMM_REGEX.test(partial.time) &&
+        partial.time >= nowHHMM;
 
-      if (isRescheduledFutureToday) {
+      const reenabledForUpcoming =
+        partial.enabled === true &&
+        !prev.reminderSettings.enabled &&
+        TIME_HHMM_REGEX.test(nextSettings.time) &&
+        nextSettings.time >= nowHHMM;
+
+      if (
+        partial.lastNotifiedDate === undefined &&
+        prev.reminderSettings.lastNotifiedDate === todayKeyRef.current &&
+        (timeChangedToUpcoming || reenabledForUpcoming)
+      ) {
         nextSettings.lastNotifiedDate = null;
       }
 
@@ -473,22 +523,6 @@ export function useStreakStore() {
         lastNotifiedDate: activeDate,
       },
     });
-  }, [commitState]);
-
-  const loadDemoData = useCallback(() => {
-    const activeDate = todayKeyRef.current;
-    const demoState = createDemoState(activeDate);
-    setJustEarnedStreakEvent(null);
-    setSelectedMonth(getSelectedMonthFromDateKey(activeDate));
-    commitState(demoState, true);
-  }, [commitState]);
-
-  const resetAllData = useCallback(() => {
-    const emptyState = createEmptyPersistedState();
-    setJustEarnedStreakEvent(null);
-    setSelectedMonth(getSelectedMonthFromDateKey(todayKeyRef.current));
-    localStorageRepository.clear();
-    commitState(emptyState, false);
   }, [commitState]);
 
   const clearCelebration = useCallback(() => {
@@ -532,11 +566,9 @@ export function useStreakStore() {
     [selectedMonth.year, selectedMonth.month, state.logs],
   );
 
-  const hasData = useMemo(
-    () =>
-      state.recurringTemplates.length > 0 ||
-      Object.values(state.logs).some((log) => log.totalCount > 0),
-    [state.logs, state.recurringTemplates.length],
+  const recentDays = useMemo(
+    () => buildRecentDays(state.logs, todayKey, 7),
+    [state.logs, todayKey],
   );
 
   return {
@@ -547,8 +579,8 @@ export function useStreakStore() {
     metrics,
     monthGrid,
     trendSeries,
+    recentDays,
     reminderSettings: state.reminderSettings,
-    hasData,
     justEarnedStreakEvent,
     addTask,
     toggleTask,
@@ -560,8 +592,6 @@ export function useStreakStore() {
     goToTodayMonth,
     updateReminderSettings,
     markNotifiedToday,
-    loadDemoData,
-    resetAllData,
     clearCelebration,
   };
 }

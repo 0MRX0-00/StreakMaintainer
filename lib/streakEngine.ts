@@ -344,6 +344,85 @@ export function buildMonthlyTrendSeries(
   return series;
 }
 
+export interface ScheduledReminderEntry {
+  id: number;
+  dateKey: string;
+  fireAt: Date;
+  title: string;
+  body: string;
+}
+
+export function buildUpcomingReminderSchedule(
+  settings: ReminderSettings,
+  todayLog: DailyLog,
+  metrics: StreakMetrics,
+  nowDate: Date = new Date(),
+  daysAhead: number = 7,
+): ScheduledReminderEntry[] {
+  if (!settings.enabled) return [];
+  const match = TIME_HHMM_REGEX.exec(settings.time);
+  if (!match) return [];
+  if (daysAhead <= 0) return [];
+
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const todayKey = getLocalDateKey(nowDate);
+  const nowThreshold = nowDate.getTime() + 1000;
+  const entries: ScheduledReminderEntry[] = [];
+
+  for (let offset = 0; offset < daysAhead; offset += 1) {
+    const dateKey = offset === 0 ? todayKey : addDaysToDateKey(todayKey, offset);
+    const { year, month, day } = parseDateKey(dateKey);
+    const fireAt = new Date(year, month - 1, day, hour, minute, 0, 0);
+
+    if (offset === 0) {
+      if (todayLog.isStreakDay) continue;
+      if (settings.lastNotifiedDate === todayKey) continue;
+      if (fireAt.getTime() <= nowThreshold) continue;
+
+      const message = getReminderMessage(metrics, todayLog);
+      entries.push({
+        id: 1001 + offset,
+        dateKey,
+        fireAt,
+        title: message.title,
+        body: message.body,
+      });
+      continue;
+    }
+
+    if (fireAt.getTime() <= nowThreshold) continue;
+
+    const hasMomentum = metrics.currentStreak > 0 || todayLog.isStreakDay;
+    let title: string;
+    let body: string;
+
+    if (offset === 1 && todayLog.isStreakDay && metrics.currentStreak > 0) {
+      title = `Protect your ${metrics.currentStreak}-day streak!`;
+      body =
+        'Complete all of today’s tasks before midnight to keep your flame alive.';
+    } else if (hasMomentum) {
+      title = 'Keep your streak alive!';
+      body =
+        'Complete all of today’s tasks before midnight to protect your flame and lock in another Streak Day.';
+    } else {
+      title = 'Daily check-in: ignite a streak';
+      body =
+        'Add and finish all of today’s tasks to earn a Streak Day and build momentum.';
+    }
+
+    entries.push({
+      id: 1001 + offset,
+      dateKey,
+      fireAt,
+      title,
+      body,
+    });
+  }
+
+  return entries;
+}
+
 export function shouldTriggerReminder(
   settings: ReminderSettings,
   todayLog: DailyLog,

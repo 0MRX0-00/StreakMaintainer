@@ -1,6 +1,6 @@
 {
   "name": "streak-forge",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -12,7 +12,10 @@
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",
+    "@capacitor/app": "^6.0.3",
     "@capacitor/core": "^6.2.4",
+    "@capacitor/local-notifications": "^6.1.3",
+    "@capacitor/status-bar": "^6.0.3",
     "lucide-react": "^0.511.0",
     "next": "^15.3.3",
     "react": "^19.1.0",

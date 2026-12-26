@@ -90,4 +90,18 @@ export interface ReminderBanner {
   isTest: boolean;
 }
 
-export type ReminderPermissionStatus = NotificationPermission | 'unsupported';
+export type ReminderPermissionStatus =
+  | 'granted'
+  | 'denied'
+  | 'default'
+  | 'unsupported';
+
+export type ExactAlarmStatus = 'granted' | 'denied' | 'not-applicable';
+
+export interface ReminderRuntimeInfo {
+  platform: 'android' | 'ios' | 'web';
+  isNative: boolean;
+  exactAlarmStatus: ExactAlarmStatus;
+  nextScheduledLabel: string | null;
+  scheduledCount: number;
+}

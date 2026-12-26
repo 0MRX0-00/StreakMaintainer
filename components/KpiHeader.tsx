@@ -1,316 +1,610 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import {
   Bell,
   BellOff,
   CalendarCheck2,
-  Database,
   Flame,
-  RotateCcw,
+  Sparkles,
   TrendingUp,
   Trophy,
+  Zap,
 } from 'lucide-react';
-import type { ReminderSettings, StreakMetrics } from '@/types/streak';
-import { formatTime12h } from '@/lib/streakEngine';
+import type { DailyLog, ReminderSettings, StreakMetrics } from '@/types/streak';
+import { formatTime12h, getCompletionPercentage } from '@/lib/streakEngine';
 
 export interface KpiHeaderProps {
   metrics: StreakMetrics;
+  todayLog: DailyLog;
   selectedMonthLabel: string;
   reminderSettings: ReminderSettings;
-  hasData: boolean;
+  nextScheduledLabel: string | null;
   onOpenReminderSettings: () => void;
-  onLoadDemo: () => void;
-  onReset: () => void;
+}
+
+interface TierSpec {
+  name: string;
+  days: number;
+  accent: string;
+  pillClass: string;
+}
+
+const STREAK_TIERS: readonly TierSpec[] = [
+  {
+    name: 'Spark',
+    days: 3,
+    accent: '#fb923c',
+    pillClass: 'border-[#fb923c]/35 bg-[#fb923c]/12 text-[#fb923c]',
+  },
+  {
+    name: 'Blaze',
+    days: 7,
+    accent: '#f97316',
+    pillClass: 'border-[#f97316]/40 bg-[#f97316]/15 text-[#fb923c]',
+  },
+  {
+    name: 'Inferno',
+    days: 14,
+    accent: '#f59e0b',
+    pillClass: 'border-[#f59e0b]/40 bg-[#f59e0b]/15 text-[#fbbf24]',
+  },
+  {
+    name: 'Titan',
+    days: 30,
+    accent: '#34d399',
+    pillClass: 'border-[#34d399]/40 bg-[#34d399]/12 text-[#34d399]',
+  },
+  {
+    name: 'Phoenix',
+    days: 60,
+    accent: '#818cf8',
+    pillClass: 'border-[#818cf8]/40 bg-[#818cf8]/15 text-[#a5b4fc]',
+  },
+  {
+    name: 'Legend',
+    days: 100,
+    accent: '#fde047',
+    pillClass: 'border-amber-300/45 bg-amber-400/15 text-amber-200',
+  },
+];
+
+function getTierProgress(currentStreak: number) {
+  let currentTier: TierSpec | null = null;
+  let nextTier: TierSpec | null = STREAK_TIERS[0];
+
+  for (let i = 0; i < STREAK_TIERS.length; i += 1) {
+    if (currentStreak >= STREAK_TIERS[i].days) {
+      currentTier = STREAK_TIERS[i];
+      nextTier = STREAK_TIERS[i + 1] ?? null;
+    }
+  }
+
+  if (!nextTier) {
+    return {
+      currentTier,
+      nextTier: null,
+      progressPct: 100,
+      daysRemaining: 0,
+      prevMilestone: 100,
+    };
+  }
+
+  const prevMilestone = currentTier ? currentTier.days : 0;
+  const span = Math.max(1, nextTier.days - prevMilestone);
+  const progressPct = Math.max(
+    0,
+    Math.min(100, Math.round(((currentStreak - prevMilestone) / span) * 100)),
+  );
+
+  return {
+    currentTier,
+    nextTier,
+    progressPct,
+    daysRemaining: Math.max(0, nextTier.days - currentStreak),
+    prevMilestone,
+  };
+}
+
+function formatLiveDatePill(dateKey: string): string {
+  const parts = dateKey.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return dateKey;
+  const date = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 const STREAK_BADGE_CONFIG = {
   active: {
     label: 'ACTIVE',
     className:
-      'bg-[#39d353]/15 text-[#39d353] border-[#39d353]/35',
-    caption: 'Streak locked in today',
+      'border-[#34d399]/40 bg-[#34d399]/15 text-[#34d399] shadow-[0_0_16px_rgba(52,211,153,0.18)]',
+    caption: 'Streak locked in for today',
   },
   pending: {
     label: 'PENDING',
     className:
-      'bg-[#eab308]/15 text-[#eab308] border-[#eab308]/35',
-    caption: 'Finish all tasks to keep it',
+      'border-[#f59e0b]/45 bg-[#f59e0b]/15 text-[#fbbf24] shadow-[0_0_16px_rgba(245,158,11,0.14)]',
+    caption: 'Complete remaining tasks to keep it alive',
   },
   broken: {
-    label: 'BROKEN',
-    className:
-      'bg-[#21262d] text-[#8b949e] border-[#30363d]',
-    caption: 'Complete a 100% day to start',
+    label: 'START TODAY',
+    className: 'border-white/[0.12] bg-white/[0.05] text-[#94a3b8]',
+    caption: 'Finish 100% of today’s tasks to ignite',
   },
 } as const;
 
-export function KpiHeader({
-  metrics,
-  selectedMonthLabel,
+export interface TopBarProps {
+  todayKey: string;
+  reminderSettings: ReminderSettings;
+  nextScheduledLabel: string | null;
+  onOpenReminderSettings: () => void;
+}
+
+export function TopBar({
+  todayKey,
   reminderSettings,
-  hasData,
+  nextScheduledLabel,
   onOpenReminderSettings,
-  onLoadDemo,
-  onReset,
-}: KpiHeaderProps) {
-  const [confirmingReset, setConfirmingReset] = useState(false);
-
-  useEffect(() => {
-    if (!confirmingReset) return;
-    const timer = window.setTimeout(() => {
-      setConfirmingReset(false);
-    }, 4500);
-    return () => window.clearTimeout(timer);
-  }, [confirmingReset]);
-
-  const badge = STREAK_BADGE_CONFIG[metrics.streakState];
-  const currentDayUnit = metrics.currentStreak === 1 ? 'day' : 'days';
-  const maxDayUnit = metrics.maxStreak === 1 ? 'day' : 'days';
-  const clampedRate = Math.max(0, Math.min(100, metrics.monthlyCompletionRate));
-
-  const handleResetClick = () => {
-    if (!confirmingReset) {
-      setConfirmingReset(true);
-      return;
-    }
-    setConfirmingReset(false);
-    onReset();
-  };
+}: TopBarProps) {
+  const reminderChipText = reminderSettings.enabled
+    ? nextScheduledLabel ?? formatTime12h(reminderSettings.time)
+    : 'Set Reminder';
 
   return (
-    <header className="space-y-4">
-      {/* Top App Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[#30363d] bg-[#161b22] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        {/* Brand */}
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#f97316]/30 bg-gradient-to-br from-[#f97316]/20 to-[#39d353]/10"
-            aria-hidden="true"
-          >
-            <Flame className="h-5 w-5 text-[#f97316] fill-[#f97316]/80" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold tracking-tight text-[#e6edf3] sm:text-xl">
+    <div className="glass-chrome flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-5">
+      {/* Brand */}
+      <div className="flex min-w-0 items-center gap-3">
+        <div
+          className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f97316]/35 bg-gradient-to-br from-[#f97316]/25 via-[#fb923c]/15 to-[#10b981]/10 shadow-[0_0_24px_rgba(249,115,22,0.28)]"
+          aria-hidden="true"
+        >
+          <Flame className="h-5 w-5 fill-[#f97316] text-[#fb923c]" />
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate bg-gradient-to-r from-[#f1f5f9] via-[#fde68a] to-[#fb923c] bg-clip-text text-lg font-bold tracking-tight text-transparent sm:text-xl">
               StreakForge
             </h1>
-            <p className="truncate text-xs text-[#8b949e]">
-              All-or-Nothing Daily Streak &amp; Analytics
-            </p>
+            <span className="hidden rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#94a3b8] sm:inline-flex">
+              {formatLiveDatePill(todayKey)}
+            </span>
           </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenReminderSettings}
-            aria-label="Open daily reminder settings"
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#39d353]/60 ${
-              reminderSettings.enabled
-                ? 'border-[#eab308]/40 bg-[#eab308]/10 text-[#eab308] hover:bg-[#eab308]/20'
-                : 'border-[#30363d] bg-[#21262d] text-[#8b949e] hover:border-[#484f58] hover:text-[#e6edf3]'
-            }`}
-          >
-            {reminderSettings.enabled ? (
-              <>
-                <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Reminder: {formatTime12h(reminderSettings.time)}</span>
-              </>
-            ) : (
-              <>
-                <BellOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Reminder Off</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmingReset(false);
-              onLoadDemo();
-            }}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#30363d] bg-[#21262d] px-2.5 py-1.5 text-xs font-medium text-[#e6edf3] transition-colors hover:border-[#484f58] hover:bg-[#30363d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#39d353]/60"
-          >
-            <Database className="h-3.5 w-3.5 shrink-0 text-[#39d353]" aria-hidden="true" />
-            <span>{hasData ? 'Reload Demo' : 'Load Demo Data'}</span>
-          </button>
-
-          {confirmingReset ? (
-            <div className="inline-flex items-center gap-1 rounded-lg border border-rose-500/50 bg-rose-500/10 p-0.5">
-              <button
-                type="button"
-                onClick={handleResetClick}
-                className="cursor-pointer rounded-md bg-rose-500 px-2 py-1 text-xs font-semibold text-white transition-colors hover:bg-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
-              >
-                Confirm Reset?
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmingReset(false)}
-                className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-[#8b949e] transition-colors hover:text-[#e6edf3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#30363d]"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleResetClick}
-              disabled={!hasData}
-              aria-label="Reset all data"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#30363d] bg-[#21262d] px-2.5 py-1.5 text-xs font-medium text-[#8b949e] transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-[#30363d] disabled:hover:bg-[#21262d] disabled:hover:text-[#8b949e]"
-            >
-              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Reset</span>
-            </button>
-          )}
+          <p className="truncate text-[11px] text-[#64748b] sm:text-xs">
+            All-or-nothing daily habit momentum
+          </p>
         </div>
       </div>
 
-      {/* 4-Card LeetCode-Style KPI Bar */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {/* Card 1: Current Streak */}
-        <div
-          className={`relative overflow-hidden rounded-xl border bg-[#161b22] p-3.5 transition-colors sm:p-4 ${
-            metrics.streakState === 'active'
-              ? 'border-[#39d353]/40'
-              : metrics.streakState === 'pending'
-                ? 'border-[#eab308]/40'
-                : 'border-[#30363d]'
+      {/* Right controls */}
+      <div className="flex shrink-0 items-center gap-2">
+        <span className="inline-flex rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#94a3b8] sm:hidden">
+          {formatLiveDatePill(todayKey)}
+        </span>
+
+        <button
+          type="button"
+          onClick={onOpenReminderSettings}
+          aria-label="Open daily reminder settings"
+          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/60 ${
+            reminderSettings.enabled
+              ? 'border-[#34d399]/35 bg-[#34d399]/10 text-[#34d399] hover:border-[#34d399]/55 hover:bg-[#34d399]/18'
+              : 'border-white/[0.1] bg-white/[0.04] text-[#94a3b8] hover:border-[#f97316]/45 hover:bg-[#f97316]/10 hover:text-[#fb923c]'
           }`}
         >
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-xs font-medium text-[#8b949e]">
-              Current Streak
-            </span>
-            <span
-              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider ${badge.className}`}
-            >
-              {badge.label}
-            </span>
-          </div>
+          {reminderSettings.enabled ? (
+            <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <BellOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <span className="max-w-[140px] truncate tabular-nums sm:max-w-[190px]">
+            {reminderChipText}
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}
 
-          <div className="mt-2.5 flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#21262d]">
+export interface HeroStreakCardProps {
+  metrics: StreakMetrics;
+  todayLog: DailyLog;
+}
+
+export function HeroStreakCard({ metrics, todayLog }: HeroStreakCardProps) {
+  const badge = STREAK_BADGE_CONFIG[metrics.streakState];
+  const dayUnit = metrics.currentStreak === 1 ? 'day' : 'days';
+  const todayPct = getCompletionPercentage(
+    todayLog.completedCount,
+    todayLog.totalCount,
+  );
+  const tier = getTierProgress(metrics.currentStreak);
+
+  // SVG progress ring geometry
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - todayPct / 100);
+
+  const ringGradientId =
+    metrics.streakState === 'active'
+      ? 'heroRingEmerald'
+      : metrics.streakState === 'pending'
+        ? 'heroRingEmber'
+        : 'heroRingSlate';
+
+  const cardAccentBorder =
+    metrics.streakState === 'active'
+      ? 'border-[#34d399]/30'
+      : metrics.streakState === 'pending'
+        ? 'border-[#f59e0b]/28'
+        : 'border-white/[0.08]';
+
+  return (
+    <div
+      className={`glass-card animate-fade-up relative overflow-hidden rounded-2xl p-4 sm:p-5 ${cardAccentBorder}`}
+    >
+      {/* Subtle radial glow wash inside hero */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -left-10 -top-12 h-40 w-40 rounded-full blur-3xl transition-opacity duration-500 ${
+          metrics.streakState === 'active'
+            ? 'bg-[#10b981]/20 opacity-100'
+            : metrics.streakState === 'pending'
+              ? 'bg-[#f97316]/20 opacity-100'
+              : 'bg-[#818cf8]/10 opacity-70'
+        }`}
+      />
+
+      <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Ring + Streak Count */}
+        <div className="flex items-center gap-4">
+          <div className="relative flex h-[104px] w-[104px] shrink-0 items-center justify-center">
+            <svg
+              className="h-full w-full -rotate-90"
+              viewBox="0 0 100 100"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient
+                  id="heroRingEmerald"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="100%"
+                >
+                  <stop offset="0%" stopColor="#34d399" />
+                  <stop offset="100%" stopColor="#10b981" />
+                </linearGradient>
+                <linearGradient
+                  id="heroRingEmber"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="100%"
+                >
+                  <stop offset="0%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#f97316" />
+                </linearGradient>
+                <linearGradient
+                  id="heroRingSlate"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="100%"
+                >
+                  <stop offset="0%" stopColor="#64748b" />
+                  <stop offset="100%" stopColor="#34d399" />
+                </linearGradient>
+              </defs>
+              {/* Track */}
+              <circle
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke="rgba(255,255,255,0.07)"
+                strokeWidth="7"
+              />
+              {/* Active Arc */}
+              <circle
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke={`url(#${ringGradientId})`}
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                className="transition-[stroke-dashoffset] duration-500 ease-out"
+                style={{
+                  filter:
+                    todayPct === 100
+                      ? 'drop-shadow(0 0 6px rgba(52,211,153,0.65))'
+                      : todayPct > 0
+                        ? 'drop-shadow(0 0 5px rgba(249,115,22,0.45))'
+                        : undefined,
+                }}
+              />
+            </svg>
+
+            {/* Center Flame + Today % */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
               {metrics.streakState === 'active' ? (
                 <Flame
-                  className="h-6 w-6 animate-flame-active fill-[#f97316] text-[#f97316]"
+                  className="h-7 w-7 animate-flame-active fill-[#f97316] text-[#fb923c]"
                   aria-hidden="true"
                 />
               ) : metrics.streakState === 'pending' ? (
                 <Flame
-                  className="h-6 w-6 animate-flame-pending text-[#eab308]"
+                  className="h-7 w-7 animate-flame-pending fill-[#f59e0b]/25 text-[#f59e0b]"
                   strokeWidth={2.2}
                   aria-hidden="true"
                 />
               ) : (
                 <Flame
-                  className="h-6 w-6 text-[#6e7681]"
-                  strokeWidth={1.9}
+                  className="h-7 w-7 text-[#64748b]"
+                  strokeWidth={1.8}
                   aria-hidden="true"
                 />
               )}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-mono text-2xl font-bold leading-none text-[#e6edf3] sm:text-3xl">
-                  {metrics.currentStreak}
-                </span>
-                <span className="text-xs font-medium text-[#8b949e]">
-                  {currentDayUnit}
-                </span>
-              </div>
-              <p className="mt-1 truncate text-[11px] text-[#8b949e]">
-                {badge.caption}
-              </p>
+              <span className="mt-0.5 text-[11px] font-semibold tabular-nums text-[#f1f5f9]">
+                {todayPct}%
+              </span>
             </div>
           </div>
-        </div>
 
-        {/* Card 2: Max Streak */}
-        <div className="rounded-xl border border-[#30363d] bg-[#161b22] p-3.5 sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#8b949e]">
-              Max Streak
-            </span>
-            <Trophy
-              className="h-4 w-4 shrink-0 text-[#eab308]"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="font-mono text-2xl font-bold leading-none text-[#e6edf3] sm:text-3xl">
-              {metrics.maxStreak}
-            </span>
-            <span className="text-xs font-medium text-[#8b949e]">
-              {maxDayUnit}
-            </span>
-          </div>
-          <p className="mt-1.5 truncate text-[11px] text-[#8b949e]">
-            All-time personal best
-          </p>
-        </div>
-
-        {/* Card 3: Monthly Streak Days */}
-        <div className="rounded-xl border border-[#30363d] bg-[#161b22] p-3.5 sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#8b949e]">
-              Monthly Streak Days
-            </span>
-            <CalendarCheck2
-              className="h-4 w-4 shrink-0 text-[#39d353]"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="font-mono text-2xl font-bold leading-none text-[#e6edf3] sm:text-3xl">
-              {metrics.monthlyStreakDays}
-            </span>
-            <span className="font-mono text-sm font-medium text-[#8b949e]">
-              / {metrics.daysInSelectedMonth}
-            </span>
-          </div>
-          <p className="mt-1.5 truncate text-[11px] text-[#8b949e]">
-            in {selectedMonthLabel}
-          </p>
-        </div>
-
-        {/* Card 4: Monthly Completion Rate */}
-        <div className="rounded-xl border border-[#30363d] bg-[#161b22] p-3.5 sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#8b949e]">
-              Completion Rate
-            </span>
-            <TrendingUp
-              className="h-4 w-4 shrink-0 text-[#39d353]"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-0.5">
-            <span className="font-mono text-2xl font-bold leading-none text-[#e6edf3] sm:text-3xl">
-              {clampedRate}
-            </span>
-            <span className="font-mono text-sm font-semibold text-[#8b949e]">
-              %
-            </span>
-          </div>
-          <div className="mt-2.5">
-            <div
-              className="h-1.5 w-full overflow-hidden rounded-full bg-[#21262d]"
-              role="progressbar"
-              aria-valuenow={clampedRate}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`Monthly completion rate ${clampedRate}%`}
-            >
-              <div
-                className="h-full rounded-full bg-[#39d353] transition-[width] duration-300 ease-out"
-                style={{ width: `${clampedRate}%` }}
-              />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium uppercase tracking-wider text-[#94a3b8]">
+                Current Streak
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider ${badge.className}`}
+              >
+                {badge.label}
+              </span>
             </div>
+
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-4xl font-bold leading-none tracking-tight tabular-nums text-[#f1f5f9] sm:text-5xl">
+                {metrics.currentStreak}
+              </span>
+              <span className="text-base font-medium text-[#94a3b8]">
+                {dayUnit}
+              </span>
+            </div>
+
+            <p className="mt-1.5 text-xs text-[#94a3b8]">
+              {todayLog.totalCount > 0 ? (
+                <>
+                  Today:{' '}
+                  <span className="font-semibold tabular-nums text-[#f1f5f9]">
+                    {todayLog.completedCount}/{todayLog.totalCount}
+                  </span>{' '}
+                  tasks · {badge.caption}
+                </>
+              ) : (
+                badge.caption
+              )}
+            </p>
           </div>
+        </div>
+      </div>
+
+      {/* Tier & Milestone Progress Bar */}
+      <div className="glass-inset relative mt-4 rounded-xl px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            {tier.currentTier ? (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${tier.currentTier.pillClass}`}
+              >
+                <Zap className="h-3 w-3" aria-hidden="true" />
+                {tier.currentTier.name} Tier
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-[#94a3b8]">
+                <Sparkles className="h-3 w-3 text-[#fb923c]" aria-hidden="true" />
+                First Milestone
+              </span>
+            )}
+          </div>
+
+          <span className="text-[11px] font-medium tabular-nums text-[#94a3b8]">
+            {tier.nextTier ? (
+              <>
+                <span className="font-semibold text-[#f1f5f9]">
+                  {tier.daysRemaining}
+                </span>{' '}
+                {tier.daysRemaining === 1 ? 'day' : 'days'} to{' '}
+                <span className="font-semibold text-[#f1f5f9]">
+                  {tier.nextTier.name}
+                </span>{' '}
+                ({tier.nextTier.days}d)
+              </>
+            ) : (
+              <span className="font-semibold text-amber-200">
+                Legend milestone unlocked
+              </span>
+            )}
+          </span>
+        </div>
+
+        <div
+          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]"
+          role="progressbar"
+          aria-valuenow={tier.progressPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Progress toward next streak milestone"
+        >
+          <div
+            className={`h-full rounded-full transition-[width] duration-500 ease-out ${
+              metrics.streakState === 'active'
+                ? 'bg-gradient-to-r from-[#f97316] via-[#f59e0b] to-[#34d399]'
+                : 'bg-gradient-to-r from-[#fb923c] to-[#f59e0b]'
+            }`}
+            style={{ width: `${Math.max(tier.nextTier ? 2 : 100, tier.progressPct)}%` }}
+          />
+        </div>
+
+        {/* Tier dots */}
+        <div className="mt-2 flex items-center justify-between text-[10px] tabular-nums text-[#64748b]">
+          {STREAK_TIERS.map((t) => {
+            const unlocked = metrics.currentStreak >= t.days;
+            return (
+              <span
+                key={t.name}
+                className={`transition-colors ${
+                  unlocked ? 'font-semibold text-[#f1f5f9]' : 'text-[#64748b]'
+                }`}
+              >
+                {t.name}{' '}
+                <span className="hidden sm:inline opacity-75">{t.days}d</span>
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export interface KpiBentoCardsProps {
+  metrics: StreakMetrics;
+  selectedMonthLabel: string;
+}
+
+export function KpiBentoCards({
+  metrics,
+  selectedMonthLabel,
+}: KpiBentoCardsProps) {
+  const maxDayUnit = metrics.maxStreak === 1 ? 'day' : 'days';
+  const clampedRate = Math.max(0, Math.min(100, metrics.monthlyCompletionRate));
+
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+      {/* Max Streak */}
+      <div className="glass-card animate-fade-up relative overflow-hidden rounded-2xl p-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-[#f59e0b]/12 blur-2xl"
+        />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-[#94a3b8]">Max Streak</span>
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#f59e0b]/25 bg-[#f59e0b]/10 text-[#f59e0b]">
+            <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+          </div>
+        </div>
+        <div className="relative mt-2.5 flex items-baseline gap-1.5">
+          <span className="text-3xl font-bold leading-none tabular-nums text-[#f1f5f9]">
+            {metrics.maxStreak}
+          </span>
+          <span className="text-xs font-medium text-[#94a3b8]">
+            {maxDayUnit}
+          </span>
+        </div>
+        <p className="relative mt-1.5 text-[11px] text-[#64748b]">
+          All-time personal best
+        </p>
+      </div>
+
+      {/* Monthly Streak Days */}
+      <div className="glass-card animate-fade-up relative overflow-hidden rounded-2xl p-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-[#10b981]/12 blur-2xl"
+        />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-[#94a3b8]">
+            Streak Days
+          </span>
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#34d399]/25 bg-[#34d399]/10 text-[#34d399]">
+            <CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </div>
+        </div>
+        <div className="relative mt-2.5 flex items-baseline gap-1.5">
+          <span className="text-3xl font-bold leading-none tabular-nums text-[#f1f5f9]">
+            {metrics.monthlyStreakDays}
+          </span>
+          <span className="text-sm font-medium tabular-nums text-[#64748b]">
+            / {metrics.daysInSelectedMonth}
+          </span>
+        </div>
+        <p className="relative mt-1.5 truncate text-[11px] text-[#64748b]">
+          in {selectedMonthLabel}
+        </p>
+      </div>
+
+      {/* Monthly Completion Rate */}
+      <div className="glass-card animate-fade-up relative overflow-hidden rounded-2xl p-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-[#818cf8]/14 blur-2xl"
+        />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-[#94a3b8]">
+            Completion Rate
+          </span>
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#818cf8]/25 bg-[#818cf8]/12 text-[#818cf8]">
+            <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+          </div>
+        </div>
+        <div className="relative mt-2.5 flex items-baseline gap-0.5">
+          <span className="text-3xl font-bold leading-none tabular-nums text-[#f1f5f9]">
+            {clampedRate}
+          </span>
+          <span className="text-sm font-semibold tabular-nums text-[#64748b]">
+            %
+          </span>
+        </div>
+        <div
+          className="relative mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]"
+          role="progressbar"
+          aria-valuenow={clampedRate}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`Monthly completion rate ${clampedRate}%`}
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#818cf8] via-[#34d399] to-[#22c55e] transition-[width] duration-500 ease-out"
+            style={{ width: `${clampedRate}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function KpiHeader({
+  metrics,
+  todayLog,
+  selectedMonthLabel,
+  reminderSettings,
+  nextScheduledLabel,
+  onOpenReminderSettings,
+}: KpiHeaderProps) {
+  return (
+    <header className="space-y-4">
+      <TopBar
+        todayKey={todayLog.date}
+        reminderSettings={reminderSettings}
+        nextScheduledLabel={nextScheduledLabel}
+        onOpenReminderSettings={onOpenReminderSettings}
+      />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
+        <div className="lg:col-span-6 xl:col-span-5">
+          <HeroStreakCard metrics={metrics} todayLog={todayLog} />
+        </div>
+        <div className="lg:col-span-6 xl:col-span-7">
+          <KpiBentoCards
+            metrics={metrics}
+            selectedMonthLabel={selectedMonthLabel}
+          />
         </div>
       </div>
     </header>

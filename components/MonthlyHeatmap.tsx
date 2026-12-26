@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Flame } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Flame } from 'lucide-react';
 import type { IntensityLevel, MonthGridCell } from '@/types/streak';
 import {
   formatDisplayDate,
@@ -27,38 +27,40 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 interface IntensityMeta {
   bg: string;
   border: string;
+  glow?: string;
   dayText: string;
   label: string;
 }
 
 const INTENSITY_STYLES: Record<IntensityLevel, IntensityMeta> = {
   0: {
-    bg: '#1c2128',
-    border: 'rgba(48, 54, 61, 0.85)',
-    dayText: 'text-[#8b949e]',
+    bg: 'rgba(12, 16, 24, 0.85)',
+    border: 'rgba(255, 255, 255, 0.06)',
+    dayText: 'text-[#64748b]',
     label: '0%',
   },
   1: {
-    bg: '#0e4429',
-    border: 'rgba(25, 108, 62, 0.85)',
-    dayText: 'text-[#e6edf3]',
+    bg: 'rgba(16, 185, 129, 0.18)',
+    border: 'rgba(52, 211, 153, 0.28)',
+    dayText: 'text-[#d1fae5]',
     label: '1–33%',
   },
   2: {
-    bg: '#006d32',
-    border: 'rgba(35, 134, 54, 0.75)',
-    dayText: 'text-[#f0f6fc]',
+    bg: 'rgba(16, 185, 129, 0.36)',
+    border: 'rgba(52, 211, 153, 0.45)',
+    dayText: 'text-[#f1f5f9]',
     label: '34–66%',
   },
   3: {
-    bg: '#26a641',
-    border: 'rgba(46, 160, 67, 0.85)',
+    bg: 'rgba(34, 197, 94, 0.65)',
+    border: 'rgba(74, 222, 128, 0.65)',
     dayText: 'text-[#04140a]',
     label: '67–99%',
   },
   4: {
-    bg: '#39d353',
-    border: 'rgba(86, 227, 110, 0.9)',
+    bg: '#34d399',
+    border: 'rgba(110, 231, 183, 0.9)',
+    glow: '0 0 12px rgba(52, 211, 153, 0.42)',
     dayText: 'text-[#04140a]',
     label: '100% Streak Day',
   },
@@ -69,7 +71,7 @@ const LEGEND_LEVELS: readonly IntensityLevel[] = [0, 1, 2, 3, 4];
 function getStatusText(cell: MonthGridCell): { text: string; isEarned: boolean } {
   if (cell.isStreakDay) {
     return {
-      text: `${cell.completedCount}/${cell.totalCount} tasks completed — Streak Earned`,
+      text: `${cell.completedCount}/${cell.totalCount} tasks — Streak Earned`,
       isEarned: true,
     };
   }
@@ -160,18 +162,26 @@ export function MonthlyHeatmap({
     <section
       ref={containerRef}
       aria-label={`Activity heatmap for ${monthLabel}`}
-      className="w-full min-w-0 rounded-xl border border-[#30363d] bg-[#161b22] p-4 sm:p-5"
+      className="glass-card animate-fade-up w-full min-w-0 rounded-2xl p-4 sm:p-5"
     >
       {/* Header & Month Switcher */}
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-tight text-[#e6edf3] sm:text-lg">
-            {monthLabel}
-          </h2>
-          <p className="mt-0.5 text-xs text-[#8b949e] sm:text-sm">
-            <span className="font-medium text-[#e6edf3]">{monthlyStreakDays}</span>
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#34d399]/25 bg-[#34d399]/10 text-[#34d399]">
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <h2 className="text-base font-semibold tracking-tight text-[#f1f5f9] sm:text-lg">
+              {monthLabel}
+            </h2>
+          </div>
+          <p className="mt-1 text-xs text-[#94a3b8]">
+            <span className="font-semibold tabular-nums text-[#34d399]">
+              {monthlyStreakDays}
+            </span>
             {' / '}
-            {daysInSelectedMonth} streak days
+            <span className="tabular-nums">{daysInSelectedMonth}</span> streak
+            days
           </p>
         </div>
 
@@ -181,7 +191,7 @@ export function MonthlyHeatmap({
             onClick={onPrevMonth}
             aria-label="Previous month"
             title="Previous month"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#30363d] bg-[#21262d] text-[#e6edf3] transition-colors hover:border-[#484f58] hover:bg-[#292e36] focus:outline-none focus:ring-2 focus:ring-[#39d353]/60"
+            className="glass-inset inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[#f1f5f9] transition-colors hover:border-white/[0.16] hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/60"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -190,10 +200,10 @@ export function MonthlyHeatmap({
             type="button"
             onClick={onGoToToday}
             disabled={isCurrentMonth}
-            className={`inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#39d353]/60 ${
+            className={`inline-flex h-8 items-center justify-center rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/60 ${
               isCurrentMonth
-                ? 'cursor-default border-[#30363d]/60 bg-[#1c2128] text-[#8b949e]/60'
-                : 'border-[#30363d] bg-[#21262d] text-[#e6edf3] hover:border-[#484f58] hover:bg-[#292e36]'
+                ? 'cursor-default border-white/[0.06] bg-white/[0.02] text-[#64748b]'
+                : 'cursor-pointer border-white/[0.1] bg-[#0c1018]/90 text-[#f1f5f9] hover:border-[#34d399]/40 hover:text-[#34d399]'
             }`}
           >
             Today
@@ -204,14 +214,14 @@ export function MonthlyHeatmap({
             onClick={onNextMonth}
             aria-label="Next month"
             title="Next month"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#30363d] bg-[#21262d] text-[#e6edf3] transition-colors hover:border-[#484f58] hover:bg-[#292e36] focus:outline-none focus:ring-2 focus:ring-[#39d353]/60"
+            className="glass-inset inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[#f1f5f9] transition-colors hover:border-white/[0.16] hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/60"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Weekday Column Headers */}
+      {/* Weekday Headers */}
       <div
         aria-hidden="true"
         className="mb-1.5 grid grid-cols-7 gap-1.5 sm:mb-2 sm:gap-2"
@@ -219,7 +229,7 @@ export function MonthlyHeatmap({
         {WEEKDAYS.map((weekday) => (
           <div
             key={weekday}
-            className="text-center text-[11px] font-medium uppercase tracking-wide text-[#8b949e]"
+            className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#64748b] sm:text-[11px]"
           >
             {weekday}
           </div>
@@ -257,6 +267,12 @@ export function MonthlyHeatmap({
           const popoverVerticalClass =
             rowIndex === 0 ? 'top-full mt-2' : 'bottom-full mb-2';
 
+          const boxShadow = cell.isToday
+            ? styleMeta.glow
+              ? `${styleMeta.glow}, 0 0 0 2px #f97316, 0 0 14px rgba(249,115,22,0.45)`
+              : '0 0 0 2px #f97316, 0 0 12px rgba(249,115,22,0.38)'
+            : styleMeta.glow;
+
           return (
             <div
               key={cellDate}
@@ -280,21 +296,20 @@ export function MonthlyHeatmap({
                 style={{
                   backgroundColor: styleMeta.bg,
                   borderColor: styleMeta.border,
+                  boxShadow,
                 }}
-                className={`flex h-full w-full items-center justify-center rounded-md border text-[11px] font-medium transition-all duration-150 focus:outline-none sm:text-xs ${
+                className={`flex h-full w-full cursor-pointer items-center justify-center rounded-xl border text-[11px] font-medium transition-all duration-150 focus:outline-none sm:text-xs ${
                   styleMeta.dayText
                 } ${
                   cell.isFuture
                     ? cell.totalCount > 0
                       ? 'opacity-70'
-                      : 'opacity-45'
+                      : 'opacity-40'
                     : ''
                 } ${
-                  cell.isToday
-                    ? 'ring-2 ring-[#f97316] ring-offset-2 ring-offset-[#161b22]'
-                    : isActive
-                      ? 'ring-2 ring-[#e6edf3]/50'
-                      : 'hover:brightness-110'
+                  isActive && !cell.isToday
+                    ? 'scale-[1.06] ring-2 ring-[#f1f5f9]/45'
+                    : 'hover:brightness-110'
                 } ${cell.intensity >= 3 ? 'font-semibold' : ''}`}
               >
                 <span className="select-none tabular-nums leading-none">
@@ -302,28 +317,28 @@ export function MonthlyHeatmap({
                 </span>
               </button>
 
-              {/* Floating Popover Tooltip (sm+ screens for zero edge clipping on tiny viewports) */}
+              {/* Floating Glass Popover Tooltip (sm+) */}
               {isActive && (
                 <div
                   role="tooltip"
-                  className={`pointer-events-none absolute hidden w-56 rounded-lg border border-[#30363d] bg-[#1f242c] p-2.5 text-left shadow-xl shadow-black/50 sm:block ${popoverHorizontalClass} ${popoverVerticalClass}`}
+                  className={`pointer-events-none absolute hidden w-56 rounded-xl border border-white/[0.12] bg-[#0c1018]/95 p-3 text-left shadow-2xl shadow-black/60 backdrop-blur-xl sm:block ${popoverHorizontalClass} ${popoverVerticalClass}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#e6edf3]">
+                    <span className="text-xs font-semibold text-[#f1f5f9]">
                       {formatDisplayDate(cellDate)}
                     </span>
-                    <span className="rounded bg-[#21262d] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#e6edf3]">
+                    <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#f1f5f9]">
                       {cell.percentage}%
                     </span>
                   </div>
 
                   <p
-                    className={`mt-1 flex items-start gap-1 text-[11px] leading-snug ${
-                      status.isEarned ? 'text-[#39d353]' : 'text-[#8b949e]'
+                    className={`mt-1.5 flex items-center gap-1 text-[11px] leading-snug ${
+                      status.isEarned ? 'text-[#34d399]' : 'text-[#94a3b8]'
                     }`}
                   >
                     {status.isEarned && (
-                      <Flame className="mt-0.5 h-3 w-3 shrink-0 text-[#39d353]" />
+                      <Flame className="h-3 w-3 shrink-0 fill-[#34d399]/30 text-[#34d399]" />
                     )}
                     <span>{status.text}</span>
                   </p>
@@ -334,64 +349,75 @@ export function MonthlyHeatmap({
         })}
       </div>
 
-      {/* Interactive Detail Strip (crisp mobile tap fallback + persistent hover readout) */}
+      {/* Interactive Day Inspector Bar */}
       <div
         aria-live="polite"
-        className="mt-3 flex min-h-[42px] items-center justify-between gap-3 rounded-lg border border-[#30363d]/80 bg-[#0d1117]/70 px-3 py-2 text-xs"
+        className="glass-inset mt-3.5 rounded-xl px-3.5 py-2.5 text-xs"
       >
         {activeCell && activeCell.date ? (
-          <>
-            <div className="min-w-0">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="font-semibold text-[#e6edf3]">
+                <span className="font-semibold text-[#f1f5f9]">
                   {formatDisplayDate(activeCell.date)}
                 </span>
                 {activeCell.isToday && (
-                  <span className="rounded bg-[#f97316]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#f97316]">
+                  <span className="rounded-full border border-[#f97316]/35 bg-[#f97316]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#fb923c]">
                     Today
                   </span>
                 )}
+                {activeCell.isStreakDay && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#34d399]/35 bg-[#34d399]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#34d399]">
+                    <Flame className="h-2.5 w-2.5 fill-[#34d399]/30" />
+                    Streak Earned
+                  </span>
+                )}
               </div>
-              {(() => {
-                const status = getStatusText(activeCell);
-                return (
-                  <p
-                    className={`mt-0.5 flex items-center gap-1 text-[11px] ${
-                      status.isEarned ? 'text-[#39d353]' : 'text-[#8b949e]'
+              <div className="mt-1.5 flex items-center gap-2.5">
+                <div className="h-1.5 max-w-[160px] flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ${
+                      activeCell.isStreakDay
+                        ? 'bg-[#34d399]'
+                        : 'bg-gradient-to-r from-[#f97316] to-[#34d399]'
                     }`}
-                  >
-                    {status.isEarned && (
-                      <Flame className="h-3 w-3 shrink-0 text-[#39d353]" />
-                    )}
-                    <span className="truncate">{status.text}</span>
-                  </p>
-                );
-              })()}
+                    style={{ width: `${activeCell.percentage}%` }}
+                  />
+                </div>
+                <span className="truncate text-[11px] text-[#94a3b8]">
+                  {getStatusText(activeCell).text}
+                </span>
+              </div>
             </div>
-            <span className="shrink-0 rounded-md border border-[#30363d] bg-[#1f242c] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#e6edf3]">
+
+            <span className="shrink-0 rounded-full border border-white/[0.1] bg-white/[0.05] px-2.5 py-1 text-xs font-semibold tabular-nums text-[#f1f5f9]">
               {activeCell.percentage}%
             </span>
-          </>
+          </div>
         ) : (
-          <p className="text-[11px] text-[#8b949e]">
+          <p className="py-0.5 text-[11px] text-[#64748b]">
             Hover, focus, or tap any day to inspect completion details.
           </p>
         )}
       </div>
 
-      {/* Footer Intensity Legend */}
+      {/* Intensity Legend */}
       <div className="mt-3.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 text-[11px] text-[#8b949e]">
+        <div className="flex items-center gap-2 text-[11px] text-[#94a3b8]">
           <span
             aria-hidden="true"
-            className="inline-block h-2.5 w-2.5 rounded-[3px] ring-2 ring-[#f97316] ring-offset-1 ring-offset-[#161b22]"
+            className="inline-block h-2.5 w-2.5 rounded-sm bg-[#0c1018] ring-2 ring-[#f97316]"
           />
           <span>Today</span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] text-[#8b949e]">
+        <div className="flex items-center gap-1.5 text-[11px] text-[#64748b]">
           <span>Less</span>
-          <div className="flex items-center gap-1" role="list" aria-label="Completion intensity scale">
+          <div
+            className="flex items-center gap-1"
+            role="list"
+            aria-label="Completion intensity scale"
+          >
             {LEGEND_LEVELS.map((level) => {
               const meta = INTENSITY_STYLES[level];
               return (
@@ -403,8 +429,9 @@ export function MonthlyHeatmap({
                   style={{
                     backgroundColor: meta.bg,
                     borderColor: meta.border,
+                    boxShadow: meta.glow,
                   }}
-                  className="inline-block h-3 w-3 rounded-[3px] border"
+                  className="inline-block h-3 w-3 rounded-[4px] border"
                 />
               );
             })}

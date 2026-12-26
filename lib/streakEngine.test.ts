@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { DailyLog, ReminderSettings, Task } from '@/types/streak';
-import { createDemoState } from '@/lib/demoData';
+import type { DailyLog, ReminderSettings, StreakMetrics, Task } from '@/types/streak';
 import {
   addDaysToDateKey,
   buildMonthlyTrendSeries,
   buildSingleMonthGrid,
+  buildUpcomingReminderSchedule,
   computeStreakMetrics,
   formatDisplayDate,
   formatMonthYear,
@@ -361,40 +361,157 @@ describe('smart reminders', () => {
     expect(msg.title).toContain('9-day');
     expect(msg.body).toContain('2 tasks remaining');
   });
-});
 
-describe('demo data generator', () => {
-  it('seeds previous & current month with all 5 intensity levels and today pending', () => {
-    const todayKey = '2026-12-26';
-    const demo = createDemoState(todayKey);
+  it('guards invalid times and exact-minute edge cases in shouldTriggerReminder', () => {
+    const incompleteToday = makePartialDay('2026-12-26', 0, 2);
+    const exactTime = new Date(2026, 11, 26, 20, 0, 0);
+    const oneMinuteBefore = new Date(2026, 11, 26, 19, 59, 59);
 
-    expect(demo.version).toBe(1);
-    expect(demo.recurringTemplates).toHaveLength(4);
-    expect(demo.logs[todayKey].completedCount).toBe(2);
-    expect(demo.logs[todayKey].totalCount).toBe(4);
-    expect(demo.logs[todayKey].isStreakDay).toBe(false);
-
-    // No future logs past todayKey
-    expect(Object.keys(demo.logs).every((k) => k <= todayKey)).toBe(true);
-
-    const metrics = computeStreakMetrics(demo.logs, todayKey, 2026, 12);
-    expect(metrics.streakState).toBe('pending');
-    expect(metrics.currentStreak).toBeGreaterThanOrEqual(7);
-    expect(metrics.maxStreak).toBeGreaterThanOrEqual(metrics.currentStreak);
-
-    const intensities = new Set(
-      Object.values(demo.logs).map((log) =>
-        getIntensityLevel(log.completedCount, log.totalCount),
-      ),
+    expect(shouldTriggerReminder(baseSettings, incompleteToday, oneMinuteBefore)).toBe(
+      false,
     );
-    expect(intensities).toEqual(new Set([0, 1, 2, 3, 4]));
+    expect(shouldTriggerReminder(baseSettings, incompleteToday, exactTime)).toBe(true);
+
+    // Invalid time formats never trigger
+    expect(
+      shouldTriggerReminder({ ...baseSettings, time: '' }, incompleteToday, exactTime),
+    ).toBe(false);
+    expect(
+      shouldTriggerReminder({ ...baseSettings, time: '25:00' }, incompleteToday, exactTime),
+    ).toBe(false);
+    expect(
+      shouldTriggerReminder({ ...baseSettings, time: '8:00' }, incompleteToday, exactTime),
+    ).toBe(false);
+    expect(
+      shouldTriggerReminder({ ...baseSettings, time: '20:60' }, incompleteToday, exactTime),
+    ).toBe(false);
   });
 
-  it('maintains valid cross-month streak even on the 1st day of a month', () => {
-    const todayKey = '2026-03-01';
-    const demo = createDemoState(todayKey);
-    const metrics = computeStreakMetrics(demo.logs, todayKey, 2026, 3);
-    expect(metrics.streakState).toBe('pending');
-    expect(metrics.currentStreak).toBe(9);
+  it('builds a rolling 7-day schedule with exact IDs and smart today skipping', () => {
+    const baseMetrics: StreakMetrics = {
+      currentStreak: 5,
+      maxStreak: 10,
+      monthlyStreakDays: 12,
+      monthlyCompletionRate: 80,
+      lastCompletedDate: '2026-12-25',
+      streakState: 'pending',
+      daysInSelectedMonth: 31,
+    };
+    const incompleteToday = makePartialDay('2026-12-26', 1, 3);
+    const completeToday = makePartialDay('2026-12-26', 3, 3);
+    const morningNow = new Date(2026, 11, 26, 10, 0, 0);
+    const eveningPastNow = new Date(2026, 11, 26, 20, 0, 0);
+
+    // Disabled returns empty
+    expect(
+      buildUpcomingReminderSchedule(
+        { ...baseSettings, enabled: false },
+        incompleteToday,
+        baseMetrics,
+        morningNow,
+      ),
+    ).toEqual([]);
+
+    // Invalid time returns empty
+    expect(
+      buildUpcomingReminderSchedule(
+        { ...baseSettings, time: '99:00' },
+        incompleteToday,
+        baseMetrics,
+        morningNow,
+      ),
+    ).toEqual([]);
+    expect(
+      buildUpcomingReminderSchedule(
+        { ...baseSettings, time: '8:00' },
+        incompleteToday,
+        baseMetrics,
+        morningNow,
+      ),
+    ).toEqual([]);
+
+    // Incomplete today with future time schedules IDs 1001..1007 across year boundary
+    const fullSchedule = buildUpcomingReminderSchedule(
+      baseSettings,
+      incompleteToday,
+      baseMetrics,
+      morningNow,
+    );
+    expect(fullSchedule).toHaveLength(7);
+    expect(fullSchedule.map((item) => item.id)).toEqual([
+      1001, 1002, 1003, 1004, 1005, 1006, 1007,
+    ]);
+    expect(fullSchedule[0].dateKey).toBe('2026-12-26');
+    expect(fullSchedule[0].title).toBe(
+      getReminderMessage(baseMetrics, incompleteToday).title,
+    );
+    expect(fullSchedule[0].body).toBe(
+      getReminderMessage(baseMetrics, incompleteToday).body,
+    );
+    expect(fullSchedule[0].fireAt.getHours()).toBe(20);
+    expect(fullSchedule[0].fireAt.getMinutes()).toBe(0);
+    expect(fullSchedule[6].dateKey).toBe('2027-01-01');
+
+    // Past time (or within 1s) skips offset 0 and keeps days 1..6 (1002..1007)
+    const pastSchedule = buildUpcomingReminderSchedule(
+      baseSettings,
+      incompleteToday,
+      baseMetrics,
+      eveningPastNow,
+    );
+    expect(pastSchedule).toHaveLength(6);
+    expect(pastSchedule.map((item) => item.id)).toEqual([
+      1002, 1003, 1004, 1005, 1006, 1007,
+    ]);
+    expect(pastSchedule[0].dateKey).toBe('2026-12-27');
+
+    // Completed today skips offset 0 and keeps days 1..6 with streak-alive copy
+    const activeMetrics: StreakMetrics = {
+      ...baseMetrics,
+      currentStreak: 6,
+      streakState: 'active',
+      lastCompletedDate: '2026-12-26',
+    };
+    const completedSchedule = buildUpcomingReminderSchedule(
+      baseSettings,
+      completeToday,
+      activeMetrics,
+      morningNow,
+    );
+    expect(completedSchedule).toHaveLength(6);
+    expect(completedSchedule.map((item) => item.id)).toEqual([
+      1002, 1003, 1004, 1005, 1006, 1007,
+    ]);
+    expect(completedSchedule[0].dateKey).toBe('2026-12-27');
+    expect(completedSchedule[0].title).toContain('6-day');
+
+    // Already notified today skips offset 0 and keeps days 1..6
+    const notifiedSchedule = buildUpcomingReminderSchedule(
+      { ...baseSettings, lastNotifiedDate: '2026-12-26' },
+      incompleteToday,
+      baseMetrics,
+      morningNow,
+    );
+    expect(notifiedSchedule).toHaveLength(6);
+    expect(notifiedSchedule.map((item) => item.id)).toEqual([
+      1002, 1003, 1004, 1005, 1006, 1007,
+    ]);
+
+    // No streak and incomplete today uses check-in copy for future days
+    const zeroMetrics: StreakMetrics = {
+      ...baseMetrics,
+      currentStreak: 0,
+      streakState: 'broken',
+      lastCompletedDate: null,
+    };
+    const freshSchedule = buildUpcomingReminderSchedule(
+      baseSettings,
+      incompleteToday,
+      zeroMetrics,
+      morningNow,
+      3,
+    );
+    expect(freshSchedule).toHaveLength(3);
+    expect(freshSchedule[1].title.toLowerCase()).toContain('check-in');
   });
 });

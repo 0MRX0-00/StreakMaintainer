@@ -1,72 +1,80 @@
 # StreakForge — Daily Streak Maintainer & Analytics App
 
-A local-first, dark-mode daily habit and streak tracker built with **Next.js 15**, **React 19**, **TypeScript**, **Tailwind CSS v4**, and **Recharts**. Every day follows a strict all-or-nothing rule: complete **100%** of your tasks (with at least 1 task logged) to earn a Streak Day.
+A local-first, **Obsidian + Ember + Emerald** glassmorphic daily habit and streak tracker built with **Next.js 15**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Recharts**, and **Capacitor 6**. Every day follows a strict all-or-nothing rule: complete **100%** of your tasks (with at least 1 task logged) to earn a Streak Day.
 
 ## Download Android App (APK)
 
-Install **StreakForge** directly on Android as a standalone, **100% offline** app (all data stays in local device storage):
+Install **StreakForge v2.0.0** directly on Android as a standalone, **100% offline** app (all data stays in local device storage):
 
-- **Direct APK Download:** [StreakForge-v1.0.0.apk](https://github.com/0MRX0-00/StreakMaintainer/releases/download/v1.0.0/StreakForge-v1.0.0.apk)
+- **Direct APK Download:** [StreakForge-v2.0.0.apk](https://github.com/0MRX0-00/StreakMaintainer/releases/download/v2.0.0/StreakForge-v2.0.0.apk)
 - **Latest Release:** [StreakMaintainer Releases (latest)](https://github.com/0MRX0-00/StreakMaintainer/releases/latest)
-- **Release Page:** [v1.0.0 — StreakForge](https://github.com/0MRX0-00/StreakMaintainer/releases/tag/v1.0.0)
+- **Release Page:** [v2.0.0 — StreakForge](https://github.com/0MRX0-00/StreakMaintainer/releases/tag/v2.0.0)
 
 | Property | Value |
 | --- | --- |
 | Package ID | `com.streakforge.app` |
-| Version | `1.0.0` (`versionCode 1`) |
+| Version | `2.0.0` (`versionCode 2`) |
 | Android Compatibility | `minSdk 22` (Android 5.1+) / `targetSdk 34` (Android 14) |
-| Size | `3,379,044` bytes (~3.22 MB) |
-| Signature | `SHA256withRSA` (2048-bit), APK Signature Schemes **v1 + v2 + v3** |
-| SHA-256 | `1692d058830af6cfa5bee90958090355918c4c0ed799880f42c1e09e4075c8da` |
+| Size | `3,449,162` bytes (~3.29 MB) |
+| Signature | `RSA 2048` (`SHA256withRSA`), APK Signature Schemes **v1 + v2 + v3** |
+| Cert SHA-256 | `550e72ca10316fee0c66071145c8b3102a0c696d411eeb2018933395fe08f42e` |
+| APK SHA-256 | `1EF1534D4B65F4A569C386A1B8DCF7839469FA31816445266F3423CB0FD57519` |
 | Offline | 100% offline — local-only storage (`localStorage`), no account or server required |
 
 ## Features
 
+- **Redesigned Obsidian + Ember + Emerald Glassmorphic UI**
+  - Dark obsidian surfaces (`#07090e`) with translucent glass cards, ember streak accents, and emerald completion highlights — matched across Android splash, window, status bar, and navigation bar to eliminate startup flash.
+  - **Hero Streak Spotlight** with an animated SVG progress ring reflecting today's completion state and streak status.
+  - **Streak Tier Milestones** with live progress tracking: `Spark (3d)` → `Blaze (7d)` → `Inferno (14d)` → `Titan (30d)` → `Phoenix (60d)` → `Legend (100d)`.
+  - **7-Day Momentum Strip** summarizing the most recent week at a glance alongside core KPI cards (**Current Streak**, **Max Streak**, **Monthly Streak Days**, and **Monthly Completion Rate**).
+  - **Native-Feeling 3-Tab Mobile Bottom Navigation** (`Today`, `Insights`, `Reminders`) with smooth glass chrome, safe-area padding, and subtle indicator states.
 - **All-or-Nothing Streak Engine**
-  - **Active** (orange glowing flame): today is 100% complete and locked in.
-  - **Pending** (pulsing yellow flame): yesterday was a streak day, finish today's remaining tasks to keep the streak alive.
-  - **Broken** (muted gray flame): neither today nor yesterday hit 100%.
-  - Tracks **Current Streak**, **Max Streak**, **Monthly Streak Days**, and **Monthly Completion Rate**.
+  - **Active** (ember glowing flame): today is 100% complete and locked in.
+  - **Pending** (pulsing amber flame): yesterday was a streak day — finish today's remaining tasks to keep the streak alive.
+  - **Broken** (muted slate flame): neither today nor yesterday hit 100%.
   - Pure, DST-safe local-timezone `YYYY-MM-DD` date math with live midnight rollover detection.
-- **Single-Month LeetCode Heatmap & Trend Analytics**
-  - Calendar-aligned **single-month** `Sun–Sat` grid with `Prev` / `Today` / `Next` month navigation.
-  - 5-level emerald intensity scale: `0%` (`#1c2128`), `1–33%` (`#0e4429`), `34–66%` (`#006d32`), `67–99%` (`#26a641`), and `100%` Streak Day (`#39d353`).
+- **5-Level Glowing Heatmap & AreaChart Analytics**
+  - Calendar-aligned **single-month** `Sun–Sat` grid with `Prev` / `Today` / `Next` month navigation and glowing 5-level emerald intensity styling (`0%`, `1–33%`, `34–66%`, `67–99%`, and `100% Streak Day`).
   - Interactive hover/focus popover tooltips plus a persistent mobile-friendly detail bar.
-  - **Monthly Completion Trend** bar chart powered by Recharts with per-bar intensity coloring and SSR-safe mounting.
+  - **Monthly Completion Trend** Recharts emerald gradient **AreaChart** with responsive axis ticks and SSR-safe mounting.
 - **Daily Task Manager & Recurring Habits**
   - Quick-add form with `Enter` submit, priority levels (`Low` / `Medium` / `High`), and **Repeat Daily** toggle.
-  - Live progress bar with exact 0 / partial / 100% completion copy and instant celebration toast + deterministic CSS confetti burst when earning a streak day.
+  - Live progress bar with exact completion copy and instant celebration toast + deterministic CSS confetti burst when earning a streak day.
   - Accessible checkboxes, inline edit (`Enter` to save, `Esc` to cancel), interactive `Daily` / `Once` recurring toggle, and touch-friendly delete controls.
   - Recurring templates automatically materialize into today on app load and midnight rollover without duplicating items or mutating past history.
-- **Custom Daily Streak Reminders (Smart Suppression & Fallbacks)**
-  - Configurable reminder time (`<input type="time">` with 12-hour preview), enable/disable switch, and gentle Web Audio chime toggle.
-  - Explicit opt-in **Web Notification API** permission request (never prompted automatically on page load).
-  - Always falls back cleanly to a dismissible **In-App Reminder Banner** and includes a **Test Reminder** preview button.
-  - Silently suppressed if today is already 100% complete and fires at most once per day.
-- **Two-Month Demo Seed & Safe Reset**
-  - One-click **Load Demo Data** / **Reload Demo** populates the previous month plus current month up to today with realistic task variety, all 5 heatmap intensities, a 9-day active run ending yesterday, and 2 of 4 tasks completed today (`Pending` state).
-  - Two-click inline **Reset** clears all stored data without native browser alerts.
+- **Native Android Local Notifications & Smart Reminders**
+  - Overhauled native scheduling powered by **`@capacitor/local-notifications`** with a **rolling 7-day schedule** (`IDs 1001–1007`, `allowWhileIdle: true`) so reminders keep firing even when the app is closed or the device is in Doze mode.
+  - Exact alarm support (`SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM`) with runtime status checks and quick Settings navigation on Android 12+.
+  - Android 13+ **`POST_NOTIFICATIONS`** permission with 1-tap opt-in request and automatic permission/schedule sync when returning to the app (`@capacitor/app`).
+  - **`RECEIVE_BOOT_COMPLETED`** persistence so scheduled daily reminders survive device reboots (along with `WAKE_LOCK` and `VIBRATE`).
+  - Dedicated Android notification channels: **`streakforge_reminder_sound`** with custom PCM chime (`streak_chime.wav`) and **`streakforge_reminder_silent`** with a genuinely silent PCM tone (`silent_tone.wav`) so silent mode never falls back to the system ringtone.
+  - Monochrome white notification icon (`ic_stat_flame`) tinted with ember accent (`#f97316`).
+  - **Smart suppression** automatically skips today's reminder when today is already 100% complete while keeping upcoming days scheduled.
+  - **Test Reminder** preview (`ID 9999`) fires immediately without marking today's real reminder as sent (`lastNotifiedDate` stays unchanged).
+  - Clean web fallback using the **Web Notification API** (with optional Web Audio chime) and a dismissible **In-App Reminder Banner**.
 
 ## Project Structure
 
 ```text
 app/
-  globals.css                # Tailwind v4 theme tokens, animations, dark scrollbars
+  globals.css                # Obsidian/Ember/Emerald Tailwind v4 theme tokens & glass styles
   layout.tsx                 # Root dark-mode layout and metadata
-  page.tsx                   # Client dashboard assembling store, reminders, and UI
+  page.tsx                   # Client dashboard assembling tabs, store, reminders, and UI
 components/
   CelebrationToast.tsx       # 100% streak toast with deterministic CSS confetti burst
   InAppReminderBanner.tsx    # Dismissible reminder banner & test preview badge
-  KpiHeader.tsx              # Brand top bar, reminder badge, demo/reset, 4 KPI cards
-  MonthlyHeatmap.tsx         # Single-month 5-level Sun–Sat activity heatmap
-  MonthlyTrendChart.tsx      # Recharts daily completion bar chart
-  ReminderSettingsModal.tsx  # Accessible modal for reminder schedule & permissions
+  KpiHeader.tsx              # Hero streak ring, tier milestones, 7-day strip & KPI cards
+  MobileNavBar.tsx           # 3-tab glassmorphic mobile bottom nav (Today/Insights/Reminders)
+  MonthlyHeatmap.tsx         # Single-month 5-level glowing Sun–Sat activity heatmap
+  MonthlyTrendChart.tsx      # Recharts emerald gradient AreaChart for daily completion
+  ReminderSettingsModal.tsx  # Modal & inline Reminders view for schedule & permissions
   TaskManager.tsx            # Daily task list, progress bar, quick-add & inline edit
 hooks/
-  useDailyReminder.ts        # Timer check, Web Notification API, audio chime & banner
+  useDailyReminder.ts        # Native/web scheduling, permission sync, chime & test preview
   useStreakStore.ts          # Client state, localStorage hydration, midnight rollover
 lib/
-  demoData.ts                # Deterministic 2-month demo dataset generator
+  nativeNotifications.ts     # Capacitor Android channels, permissions & rolling 7-day alarms
   storageRepository.ts       # Swappable StreakRepository (localStorage v1 key)
   streakEngine.ts            # Pure date, streak, heatmap, trend & reminder logic
   streakEngine.test.ts       # Vitest unit tests for core engine invariants
@@ -100,6 +108,8 @@ npm test             # Run Vitest unit tests (vitest run)
 
 Prerequisites: Node.js, JDK 17 (`JAVA_HOME`), and Android SDK (`ANDROID_HOME`) with `platforms;android-34` and `build-tools;34.0.0`.
 
+> Note: `android/` is intentionally gitignored in this repository. Generate and sync it locally before building the APK.
+
 ```bash
 npm install
 npm run build:static
@@ -108,4 +118,4 @@ npx cap sync android
 cd android && ./gradlew assembleRelease --no-daemon
 ```
 
-The unsigned APK is emitted at `android/app/build/outputs/apk/release/app-release-unsigned.apk`. Align with `zipalign -f -P 16 4` and sign with `apksigner sign` (v1 + v2 + v3) using your release keystore.
+The unsigned APK is emitted at `android/app/build/outputs/apk/release/app-release-unsigned.apk`. Align with `zipalign -f 4` and sign with `apksigner sign` (v1 + v2 + v3) using your release keystore.

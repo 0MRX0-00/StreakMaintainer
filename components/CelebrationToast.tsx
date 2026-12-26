@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, type CSSProperties } from 'react';
-import { Flame, Sparkles, X } from 'lucide-react';
+import { Flame, Sparkles, Trophy, X } from 'lucide-react';
 import type { StreakCelebrationEvent } from '@/types/streak';
 
 export interface CelebrationToastProps {
@@ -22,21 +22,30 @@ interface ConfettiParticle {
 }
 
 const CONFETTI_COLORS = [
-  '#39d353',
+  '#34d399',
   '#f97316',
-  '#eab308',
-  '#26a641',
-  '#38bdf8',
-  '#e6edf3',
+  '#f59e0b',
+  '#10b981',
+  '#818cf8',
+  '#f1f5f9',
 ] as const;
 
+const MILESTONE_LABELS: Record<number, string> = {
+  3: 'Spark Tier Unlocked!',
+  7: 'Blaze Tier Unlocked!',
+  14: 'Inferno Tier Unlocked!',
+  30: 'Titan Tier Unlocked!',
+  60: 'Phoenix Tier Unlocked!',
+  100: 'Legend Tier Unlocked!',
+};
+
 const CONFETTI_PARTICLES: readonly ConfettiParticle[] = Array.from(
-  { length: 24 },
+  { length: 26 },
   (_, index) => {
-    const spread = (index * 4.1 + 2) % 96;
-    const drift = ((index % 7) - 3) * 28;
-    const delayMs = (index % 6) * 90;
-    const durationS = 2.1 + (index % 5) * 0.25;
+    const spread = (index * 3.9 + 2) % 96;
+    const drift = ((index % 7) - 3) * 30;
+    const delayMs = (index % 6) * 85;
+    const durationS = 2.1 + (index % 5) * 0.24;
     const isCircle = index % 3 === 0;
     return {
       id: index,
@@ -57,17 +66,18 @@ export function CelebrationToast({ event, onDismiss }: CelebrationToastProps) {
     if (!event) return;
     const timer = window.setTimeout(() => {
       onDismiss();
-    }, 4500);
+    }, 4800);
     return () => window.clearTimeout(timer);
   }, [event, onDismiss]);
 
   if (!event) return null;
 
   const taskWord = event.count === 1 ? 'task' : 'tasks';
+  const milestoneLabel = MILESTONE_LABELS[event.streak];
 
   return (
     <>
-      {/* Lightweight deterministic CSS confetti burst */}
+      {/* Deterministic CSS confetti burst (respects prefers-reduced-motion) */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-50 overflow-hidden motion-reduce:hidden"
@@ -97,34 +107,39 @@ export function CelebrationToast({ event, onDismiss }: CelebrationToastProps) {
         })}
       </div>
 
-      {/* Celebratory Toast */}
-      <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 sm:justify-end sm:px-6">
+      {/* Elevated Glass Celebration Toast */}
+      <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 pt-safe sm:justify-end sm:px-6">
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-auto animate-toast-slide-in flex w-full max-w-sm items-center gap-3 rounded-xl border border-[#39d353]/50 bg-[#161b22]/95 px-4 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.55),0_0_24px_rgba(57,211,83,0.18)] backdrop-blur-sm"
+          className="glass-card pointer-events-auto animate-toast-slide-in flex w-full max-w-sm items-center gap-3.5 rounded-2xl border-[#34d399]/40 px-4 py-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.6),0_0_28px_rgba(52,211,153,0.2)]"
         >
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#f97316]/40 bg-gradient-to-br from-[#39d353]/20 to-[#f97316]/25"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#f97316]/40 bg-gradient-to-br from-[#34d399]/25 via-[#f59e0b]/20 to-[#f97316]/30 shadow-[0_0_18px_rgba(249,115,22,0.28)]"
             aria-hidden="true"
           >
-            <Flame className="h-5 w-5 fill-[#f97316] text-[#f97316]" />
+            {milestoneLabel ? (
+              <Trophy className="h-5 w-5 text-[#fbbf24]" />
+            ) : (
+              <Flame className="h-5 w-5 fill-[#f97316] text-[#fb923c]" />
+            )}
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <p className="truncate text-sm font-bold text-[#39d353]">
-                Streak Earned!
+              <p className="truncate text-sm font-bold text-[#34d399]">
+                {milestoneLabel ?? 'Streak Earned!'}
               </p>
               <Sparkles
-                className="h-3.5 w-3.5 shrink-0 text-[#eab308]"
+                className="h-3.5 w-3.5 shrink-0 text-[#f59e0b]"
                 aria-hidden="true"
               />
             </div>
-            <p className="mt-0.5 text-xs font-medium text-[#e6edf3]">
-              {event.streak}-day streak locked in
+            <p className="mt-0.5 text-xs font-medium text-[#f1f5f9]">
+              <span className="tabular-nums font-semibold">{event.streak}</span>
+              -day streak locked in
             </p>
-            <p className="text-[11px] text-[#8b949e]">
+            <p className="text-[11px] text-[#94a3b8]">
               All {event.count} {taskWord} completed today
             </p>
           </div>
@@ -133,7 +148,7 @@ export function CelebrationToast({ event, onDismiss }: CelebrationToastProps) {
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss streak celebration"
-            className="cursor-pointer rounded-lg p-1 text-[#8b949e] transition-colors hover:bg-[#21262d] hover:text-[#e6edf3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#39d353]/60"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#64748b] transition-colors hover:bg-white/[0.08] hover:text-[#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/60"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
