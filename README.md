@@ -2,10 +2,23 @@
 
 A local-first, dark-mode daily habit and streak tracker built with **Next.js 15**, **React 19**, **TypeScript**, **Tailwind CSS v4**, and **Recharts**. Every day follows a strict all-or-nothing rule: complete **100%** of your tasks (with at least 1 task logged) to earn a Streak Day.
 
-## Releases
+## Download Android App (APK)
 
+Install **StreakForge** directly on Android as a standalone, **100% offline** app (all data stays in local device storage):
+
+- **Direct APK Download:** [StreakForge-v1.0.0.apk](https://github.com/0MRX0-00/StreakMaintainer/releases/download/v1.0.0/StreakForge-v1.0.0.apk)
 - **Latest Release:** [StreakMaintainer Releases (latest)](https://github.com/0MRX0-00/StreakMaintainer/releases/latest)
-- **Current Version:** [v1.0.0 — StreakForge](https://github.com/0MRX0-00/StreakMaintainer/releases/tag/v1.0.0)
+- **Release Page:** [v1.0.0 — StreakForge](https://github.com/0MRX0-00/StreakMaintainer/releases/tag/v1.0.0)
+
+| Property | Value |
+| --- | --- |
+| Package ID | `com.streakforge.app` |
+| Version | `1.0.0` (`versionCode 1`) |
+| Android Compatibility | `minSdk 22` (Android 5.1+) / `targetSdk 34` (Android 14) |
+| Size | `3,379,044` bytes (~3.22 MB) |
+| Signature | `SHA256withRSA` (2048-bit), APK Signature Schemes **v1 + v2 + v3** |
+| SHA-256 | `1692d058830af6cfa5bee90958090355918c4c0ed799880f42c1e09e4075c8da` |
+| Offline | 100% offline — local-only storage (`localStorage`), no account or server required |
 
 ## Features
 
@@ -75,9 +88,24 @@ Persistence is isolated behind `StreakRepository` in [`lib/storageRepository.ts`
 ## Scripts
 
 ```bash
-npm run dev        # Start the Next.js development server
-npm run build      # Create a production build
-npm run start      # Serve the production build
-npm run typecheck  # Run TypeScript type checking (tsc --noEmit)
-npm test           # Run Vitest unit tests (vitest run)
+npm run dev          # Start the Next.js development server
+npm run build        # Create a production build
+npm run build:static # Build static export to out/ (for Capacitor APK)
+npm run start        # Serve the production build
+npm run typecheck    # Run TypeScript type checking (tsc --noEmit)
+npm test             # Run Vitest unit tests (vitest run)
 ```
+
+## Building the Android APK
+
+Prerequisites: Node.js, JDK 17 (`JAVA_HOME`), and Android SDK (`ANDROID_HOME`) with `platforms;android-34` and `build-tools;34.0.0`.
+
+```bash
+npm install
+npm run build:static
+npx cap add android     # First time only (android/ is gitignored)
+npx cap sync android
+cd android && ./gradlew assembleRelease --no-daemon
+```
+
+The unsigned APK is emitted at `android/app/build/outputs/apk/release/app-release-unsigned.apk`. Align with `zipalign -f -P 16 4` and sign with `apksigner sign` (v1 + v2 + v3) using your release keystore.
