@@ -59,7 +59,6 @@ export default function SettingsScreen() {
   const [launchAnim, setLaunchAnim] = useState(true);
   const [survivalModePro, setSurvivalModePro] = useState(true);
   const [widgetPro, setWidgetPro] = useState(true);
-  const [startDayOfWeek, setStartDayOfWeek] = useState<'Monday' | 'Sunday'>('Monday');
 
   // Modals
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -326,23 +325,10 @@ export default function SettingsScreen() {
           {/* Theme */}
           <Pressable
             onPress={() => Alert.alert('Theme', 'Dark Violet Pixel Theme active.')}
-            style={[styles.listRow, styles.rowBorder]}
+            style={styles.listRow}
           >
             <Ionicons name="moon-outline" size={20} color={Colors.textPrimary} />
             <Text style={[styles.rowLabel, { flex: 1 }]}>Theme</Text>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
-          </Pressable>
-
-          {/* Start Day of Week */}
-          <Pressable
-            onPress={() => {
-              setStartDayOfWeek((prev) => (prev === 'Monday' ? 'Sunday' : 'Monday'));
-            }}
-            style={styles.listRow}
-          >
-            <Ionicons name="calendar-outline" size={20} color={Colors.textPrimary} />
-            <Text style={[styles.rowLabel, { flex: 1 }]}>Start Day of Week</Text>
-            <Text style={styles.rowActionMuted}>{startDayOfWeek}</Text>
             <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
           </Pressable>
         </View>

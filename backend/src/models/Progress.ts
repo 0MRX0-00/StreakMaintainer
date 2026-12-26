@@ -8,6 +8,7 @@ export interface IProgress extends Document {
   longestStreak: number;
   totalXp: number;
   currentLevel: number;
+  streakDates: string[];
   lastCompletedDate: Date | null;
   lastCompletedDayKey: string | null;
   timezone: string;
@@ -47,6 +48,10 @@ const progressSchema = new Schema<IProgress>(
       type: Number,
       default: 1,
       min: [1, 'Current level cannot be below 1'],
+    },
+    streakDates: {
+      type: [String],
+      default: [],
     },
     lastCompletedDate: {
       type: Date,

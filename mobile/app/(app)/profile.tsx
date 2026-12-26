@@ -1,10 +1,8 @@
-// Progress & Journal screen — Inspired by Habicat Screenshots 6 & 7:
-// Hi Hero + Settings -> Hero Card -> STR/INT/AGI -> Rank Key Banner -> Tracking + Paw Matrix -> Calendar + Achievements
+// Profile & Stats screen — Hi Hero + Settings -> Hero Card -> STR/INT/AGI -> Rank Key Banner -> Tracking + 1-Month Activity Tracker -> Achievements
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,10 +11,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HabicatHeroCard } from '../../components/HabicatHeroCard';
+import { MonthlyActivityTracker } from '../../components/MonthlyActivityTracker';
 import {
   PixelFeatherIcon,
   PixelKeyIcon,
-  PixelPawIcon,
   PixelStaffIcon,
   PixelSwordIcon,
 } from '../../components/PixelIcons';
@@ -30,129 +28,41 @@ import {
   loadInventoryState,
 } from '../../services/inventoryService';
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function getInitialMonthKey(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function shiftMonth(monthKey: string, delta: number): string {
-  const [y, m] = monthKey.split('-').map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function formatMonthLabel(monthKey: string): string {
-  const [y, m] = monthKey.split('-').map(Number);
-  return `${MONTH_NAMES[m - 1]} ${y}`;
-}
-
-export default function CalendarScreen() {
+export default function ProfileScreen() {
   const { user, token } = useAuth();
   const router = useRouter();
-  const [month, setMonth] = useState(getInitialMonthKey);
   const [history, setHistory] = useState<CompletionHistoryDTO | null>(null);
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [inv, setInv] = useState<PlayerInventoryState | null>(null);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isRankModalOpen, setIsRankModalOpen] = useState(false);
 
-  const loadData = useCallback(
-    async (targetMonth: string) => {
-      if (!token) return;
-      setIsLoading(true);
-      setError(null);
-      try {
-        const [histRes, progRes, invRes] = await Promise.all([
-          api.getHistory(token, targetMonth),
-          api.getProgress(token),
-          loadInventoryState(),
-        ]);
-        setHistory(histRes.history);
-        setProgress(progRes.progress);
-        setInv(invRes);
-        setSelectedDate((prev) => prev ?? histRes.history.todayKey);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load journal');
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [token]
-  );
+  const loadData = useCallback(async () => {
+    if (!token) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [histRes, progRes, invRes] = await Promise.all([
+        api.getHistory(token),
+        api.getProgress(token),
+        loadInventoryState(),
+      ]);
+      setHistory(histRes.history);
+      setProgress(progRes.progress);
+      setInv(invRes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load profile');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [token]);
 
   useFocusEffect(
     useCallback(() => {
-      void loadData(month);
-    }, [loadData, month])
+      void loadData();
+    }, [loadData])
   );
-
-  const completedSet = useMemo(
-    () => new Set(history?.completedDates ?? []),
-    [history?.completedDates]
-  );
-
-  const calendarCells = useMemo(() => {
-    const [y, m] = month.split('-').map(Number);
-    const firstWeekday = new Date(y, m - 1, 1).getDay();
-    const daysInMonth = new Date(y, m, 0).getDate();
-    const cells: ({ dateKey: string; day: number } | null)[] = [];
-    for (let i = 0; i < firstWeekday; i++) cells.push(null);
-    for (let d = 1; d <= daysInMonth; d++) {
-      cells.push({ dateKey: `${month}-${String(d).padStart(2, '0')}`, day: d });
-    }
-    return cells;
-  }, [month]);
-
-  // 3-month paw matrix data matching Screenshots 6 & 7
-  const pawMonths = useMemo(() => {
-    const [curY, curM] = getInitialMonthKey().split('-').map(Number);
-    const months: { label: string; days: { key: string; filled: boolean; isToday: boolean }[] }[] = [];
-    for (let offset = -2; offset <= 0; offset++) {
-      const d = new Date(curY, curM - 1 + offset, 1);
-      const y = d.getFullYear();
-      const m = d.getMonth() + 1;
-      const mKey = `${y}-${String(m).padStart(2, '0')}`;
-      const count = new Date(y, m, 0).getDate();
-      const days: { key: string; filled: boolean; isToday: boolean }[] = [];
-      for (let day = 1; day <= count; day++) {
-        const key = `${mKey}-${String(day).padStart(2, '0')}`;
-        days.push({
-          key,
-          filled: completedSet.has(key),
-          isToday: key === history?.todayKey,
-        });
-      }
-      months.push({ label: SHORT_MONTHS[m - 1], days });
-    }
-    return months;
-  }, [completedSet, history?.todayKey]);
-
-  function getDayStatus(dateKey: string): 'completed' | 'missed' | 'pending' | 'future' {
-    if (completedSet.has(dateKey)) return 'completed';
-    const todayKey = history?.todayKey ?? '';
-    if (!todayKey || dateKey > todayKey) return 'future';
-    if (dateKey === todayKey) return 'pending';
-    if (history?.habitCreatedDate && dateKey < history.habitCreatedDate) return 'future';
-    return 'missed';
-  }
-
-  function describeSelectedDate(dateKey: string): string {
-    const status = getDayStatus(dateKey);
-    if (status === 'completed') return 'Quest completed! +10 XP earned';
-    if (status === 'missed') return 'Quest missed — restart your flame today';
-    if (status === 'pending') return 'Today — check in on your habits';
-    if (history?.habitCreatedDate && dateKey < history.habitCreatedDate) return 'Before your first quest';
-    return 'Upcoming date';
-  }
 
   const level = progress?.currentLevel ?? 1;
   const stage = progress?.characterStage ?? 'Beginner';
@@ -161,10 +71,9 @@ export default function CalendarScreen() {
   const longestStreak = history?.longestStreak ?? progress?.longestStreak ?? 0;
   const habits = progress?.habits ?? [];
   const doneToday = habits.filter((h) => h.completedToday).length;
-  const totalCheckIns = Math.max(completedSet.size, Math.floor(totalXp / 10));
+  const totalCheckIns = Math.max(history?.completedDates.length ?? 0, Math.floor(totalXp / 10));
   const league = getLeagueRank(level);
 
-  // Derived RPG stats (matching Screenshot 7)
   const strStat = Math.max(1, Math.round(level * 4 + currentStreak * 2));
   const intStat = Math.max(1, Math.round(level * 3 + Math.floor(totalXp / 25)));
   const agiStat = Math.max(1, Math.round(level * 2 + longestStreak * 2));
@@ -202,7 +111,7 @@ export default function CalendarScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      {/* Top Header (Screenshot 6 & 7: "Hi, Name" + "Settings") */}
+      {/* Top Header: "Hi, Name" + "Settings" */}
       <View style={styles.topHeader}>
         <View style={{ width: 54 }} />
         <Text style={styles.hiTitle} numberOfLines={1}>
@@ -214,7 +123,7 @@ export default function CalendarScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Hero Card (Screenshot 7) */}
+        {/* Hero Card */}
         <HabicatHeroCard
           stage={stage}
           xpIntoLevel={progress?.xpIntoLevel ?? 0}
@@ -224,7 +133,7 @@ export default function CalendarScreen() {
           equipped={inv?.equipped}
         />
 
-        {/* STR / INT / AGI 3-card row (Screenshot 7) */}
+        {/* STR / INT / AGI 3-card row */}
         <View style={styles.attrRow}>
           <View style={styles.attrCard}>
             <PixelSwordIcon size={22} />
@@ -249,7 +158,7 @@ export default function CalendarScreen() {
           </View>
         </View>
 
-        {/* Purple-Bordered Rank Banner (exact Screenshot 7 "Upgrade to Unlock" style) */}
+        {/* Rank Banner */}
         <Pressable
           onPress={() => setIsRankModalOpen(true)}
           style={({ pressed }) => [styles.rankBanner, pressed && { opacity: 0.85 }]}
@@ -263,10 +172,10 @@ export default function CalendarScreen() {
           <Text style={styles.rankBannerLink}>View !</Text>
         </Pressable>
 
-        {/* Tracking Section (Screenshot 6 & 7) */}
+        {/* Tracking Section */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Tracking</Text>
-          <Text style={styles.sectionAction}>{formatMonthLabel(month)}</Text>
+          <Text style={styles.sectionAction}>{history?.month ?? ''}</Text>
         </View>
 
         <View style={styles.statsSummaryCard}>
@@ -284,103 +193,8 @@ export default function CalendarScreen() {
           </View>
         </View>
 
-        {/* 3-Month Pixel Paw Matrix Card (Screenshot 6 & 7) */}
-        <View style={styles.pawMatrixCard}>
-          {pawMonths.map((pm) => (
-            <View key={pm.label} style={styles.pawMonthRow}>
-              <Text style={styles.pawMonthLabel}>{pm.label}</Text>
-              <View style={styles.pawGrid}>
-                {pm.days.map((d) => (
-                  <View
-                    key={d.key}
-                    style={[styles.pawCell, d.isToday && styles.pawCellToday]}
-                  >
-                    <PixelPawIcon
-                      size={11}
-                      filled={d.filled}
-                      fillColor={Colors.pawPink}
-                      emptyColor="#423D57"
-                    />
-                  </View>
-                ))}
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {/* Full Interactive Monthly Calendar */}
-        <View style={styles.calendarCard}>
-          <View style={styles.monthNav}>
-            <Pressable
-              onPress={() => setMonth((m) => shiftMonth(m, -1))}
-              style={styles.navBtn}
-            >
-              <Ionicons name="chevron-back" size={16} color={Colors.textPrimary} />
-            </Pressable>
-            <Text style={styles.monthTitle}>{formatMonthLabel(month)}</Text>
-            <Pressable
-              onPress={() => setMonth((m) => shiftMonth(m, 1))}
-              style={styles.navBtn}
-            >
-              <Ionicons name="chevron-forward" size={16} color={Colors.textPrimary} />
-            </Pressable>
-          </View>
-
-          <View style={styles.weekRow}>
-            {WEEKDAYS.map((d, i) => (
-              <Text key={i} style={styles.weekDay}>{d}</Text>
-            ))}
-          </View>
-
-          {isLoading && !history ? (
-            <View style={{ paddingVertical: 24, alignItems: 'center' }}>
-              <ActivityIndicator color={Colors.primary} />
-            </View>
-          ) : (
-            <View style={styles.grid}>
-              {calendarCells.map((cell, idx) => {
-                if (!cell) return <View key={`e-${idx}`} style={styles.dayCell} />;
-                const status = getDayStatus(cell.dateKey);
-                const isToday = cell.dateKey === history?.todayKey;
-                const isSelected = cell.dateKey === selectedDate;
-                return (
-                  <Pressable
-                    key={cell.dateKey}
-                    onPress={() => setSelectedDate(cell.dateKey)}
-                    style={[
-                      styles.dayCell,
-                      status === 'completed' && styles.dayCellCompleted,
-                      status === 'missed' && styles.dayCellMissed,
-                      isToday && styles.dayCellToday,
-                      isSelected && styles.dayCellSelected,
-                    ]}
-                  >
-                    {status === 'completed' ? (
-                      <Ionicons name="checkmark" size={14} color="#FFF" />
-                    ) : (
-                      <Text
-                        style={[
-                          styles.dayNum,
-                          status === 'missed' && { color: Colors.textMuted },
-                          isToday && { color: Colors.lightViolet },
-                        ]}
-                      >
-                        {cell.day}
-                      </Text>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-
-          {selectedDate ? (
-            <View style={styles.selectedInfo}>
-              <Text style={styles.selectedDateText}>{selectedDate}</Text>
-              <Text style={styles.selectedStatusText}>{describeSelectedDate(selectedDate)}</Text>
-            </View>
-          ) : null}
-        </View>
+        {/* 1-Month LeetCode-style Activity Tracker */}
+        <MonthlyActivityTracker history={history} isLoading={isLoading} />
 
         {error ? (
           <View style={styles.errorBox}>
@@ -389,7 +203,7 @@ export default function CalendarScreen() {
           </View>
         ) : null}
 
-        {/* Achievements Section (Screenshot 6) */}
+        {/* Achievements Section */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Achievements</Text>
           <Text style={styles.sectionAction}>Show More</Text>
@@ -421,7 +235,7 @@ export default function CalendarScreen() {
           ) : (
             <View style={styles.emptyNoticeBox}>
               <Text style={styles.emptyNoticeTitle}>
-                Dear, you haven't earned any achievements yet.
+                Dear, you haven&apos;t earned any achievements yet.
               </Text>
               <Text style={styles.emptyNoticeSub}>
                 You can earn achievements as you use the app, and there might be hidden ones to discover!
@@ -430,7 +244,7 @@ export default function CalendarScreen() {
           )}
         </View>
 
-        {/* Badge Showcase Section (Screenshot 6) */}
+        {/* Badge Showcase Section */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Badge Showcase</Text>
         </View>
@@ -441,14 +255,14 @@ export default function CalendarScreen() {
           </Text>
         </View>
 
-        {/* Completed Section (Screenshot 6) */}
+        {/* Completed Section */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Completed</Text>
         </View>
         <View style={styles.noticeCard}>
           <Text style={styles.noticeCardTitle}>Keep it up!</Text>
           <Text style={styles.noticeCardSub}>
-            If you've completed a habit, you can click 'Complete,' and the habit will be archived and displayed here.
+            If you&apos;ve completed a habit, you can click &apos;Complete,&apos; and the habit will be archived and displayed here.
           </Text>
         </View>
       </ScrollView>
@@ -593,118 +407,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 
-  // 3-Month Paw Matrix
-  pawMatrixCard: {
-    backgroundColor: Colors.cardBackground,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.md,
-    padding: 12,
-    gap: 10,
-  },
-  pawMonthRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  pawMonthLabel: {
-    width: 30,
-    color: Colors.textSecondary,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  pawGrid: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  pawCell: {
-    width: 15,
-    height: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 3,
-  },
-  pawCellToday: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: Colors.primary,
-  },
-
-  // Monthly calendar
-  calendarCard: {
-    backgroundColor: Colors.cardBackground,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
-  },
-  monthNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  navBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthTitle: {
-    color: Colors.textPrimary,
-    fontFamily: Fonts.pixel,
-    fontSize: 15,
-  },
-  weekRow: { flexDirection: 'row', marginBottom: 6 },
-  weekDay: {
-    flex: 1,
-    textAlign: 'center',
-    color: Colors.textSecondary,
-    fontFamily: Fonts.pixel,
-    fontSize: 11,
-  },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dayCell: {
-    width: '14.285%',
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 6,
-  },
-  dayCellCompleted: { backgroundColor: Colors.primary },
-  dayCellMissed: { backgroundColor: Colors.mutedSurface },
-  dayCellToday: { borderWidth: 1.5, borderColor: Colors.primary },
-  dayCellSelected: { borderWidth: 1.5, borderColor: Colors.lightViolet },
-  dayNum: {
-    color: Colors.textPrimary,
-    fontFamily: Fonts.pixel,
-    fontSize: 12,
-  },
-  selectedInfo: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Colors.divider,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  selectedDateText: {
-    color: Colors.lightViolet,
-    fontFamily: Fonts.pixel,
-    fontSize: 12,
-  },
-  selectedStatusText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-  },
-
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -764,7 +466,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
 
-  // Habicat Empty Notice Cards (Screenshot 6)
+  // Empty Notice Cards
   emptyNoticeBox: {
     padding: 14,
     gap: 6,

@@ -12,7 +12,9 @@ function extractTimezone(req: AuthenticatedRequest): string | undefined {
   const queryTz = typeof req.query.timezone === 'string' ? req.query.timezone : undefined;
   const bodyTz =
     req.body && typeof req.body.timezone === 'string' ? req.body.timezone : undefined;
-  return bodyTz || queryTz;
+  const headerTz =
+    typeof req.headers['x-timezone'] === 'string' ? req.headers['x-timezone'] : undefined;
+  return bodyTz || queryTz || headerTz;
 }
 
 export async function handleGetHabit(
@@ -79,7 +81,7 @@ export async function handleDeleteHabit(
     const habitId =
       (typeof req.params.id === 'string' ? req.params.id : undefined) ||
       (typeof req.body?.id === 'string' ? req.body.id : undefined);
-    await deleteHabit(req.userId, habitId);
+    await deleteHabit(req.userId, habitId, extractTimezone(req));
     res.status(200).json({ message: 'Habit deleted successfully' });
   } catch (err) {
     next(err);

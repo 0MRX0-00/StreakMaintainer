@@ -60,7 +60,7 @@ function QuestRow({
         </Text>
         <Text style={styles.questSub} numberOfLines={1}>
           {done
-            ? `Completed today · +10 XP`
+            ? 'Completed today · Tap box to undo'
             : habit.currentStreak > 0
               ? `Streak: ${habit.currentStreak}d · Tap box for +10 XP`
               : `Daily quest · Tap box for +10 XP`}
@@ -86,11 +86,14 @@ function QuestRow({
 
         <Pressable
           onPress={onComplete}
-          disabled={done || isCompleting}
+          disabled={isCompleting}
+          accessibilityLabel={done ? `Undo ${habit.name}` : `Complete ${habit.name}`}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: done, disabled: isCompleting }}
           style={({ pressed }) => [
             styles.checkBox,
             done && styles.checkBoxDone,
-            pressed && !done && { opacity: 0.75 },
+            pressed && !isCompleting && { opacity: 0.75 },
           ]}
           hitSlop={6}
         >

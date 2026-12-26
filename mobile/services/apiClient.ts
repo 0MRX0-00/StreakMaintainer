@@ -33,6 +33,15 @@ export interface HabitDTO {
   updatedAt: string;
 }
 
+export type StreakStatus = 'completed' | 'at_risk' | 'inactive';
+
+export interface DailyActivityItem {
+  date: string;
+  completedCount: number;
+  totalCount: number;
+  allCompleted: boolean;
+}
+
 export interface ProgressDTO {
   habits: HabitDTO[];
   habitName: string | null;
@@ -44,6 +53,10 @@ export interface ProgressDTO {
   xpForNextLevel: number;
   characterStage: CharacterStage;
   completedToday: boolean;
+  allCompletedToday: boolean;
+  completedHabitsToday: number;
+  totalHabitsToday: number;
+  streakStatus: StreakStatus;
   lastCompletedDate: string | null;
   lastCompletedDayKey: string | null;
   timezone: string;
@@ -57,6 +70,13 @@ export interface CompleteProgressResponse {
   xpAwarded: number;
   leveledUp: boolean;
   previousLevel: number;
+  streakIncremented: boolean;
+}
+
+export interface UncompleteProgressResponse {
+  progress: ProgressDTO;
+  uncompletedHabitId: string;
+  xpDeducted: number;
 }
 
 export interface CompletionHistoryDTO {
@@ -66,6 +86,9 @@ export interface CompletionHistoryDTO {
   longestStreak: number;
   habitCreatedDate: string | null;
   completedDates: string[];
+  dailyActivity: DailyActivityItem[];
+  totalActiveHabits: number;
+  streakDaysInMonth: number;
 }
 
 export class ApiRequestError extends Error {
@@ -225,7 +248,8 @@ export const api = {
   },
 
   deleteHabit(token: string, id: string) {
-    return apiRequest<{ message: string }>(`/api/habit/${id}`, {
+    const tz = encodeURIComponent(getDeviceTimezone());
+    return apiRequest<{ message: string }>(`/api/habit/${id}?timezone=${tz}`, {
       method: 'DELETE',
       token,
     });
@@ -247,10 +271,19 @@ export const api = {
     });
   },
 
-  getHistory(token: string, month: string) {
+  uncompleteHabit(token: string, habitId: string) {
+    return apiRequest<UncompleteProgressResponse>('/api/progress/uncomplete', {
+      method: 'POST',
+      token,
+      body: { habitId, timezone: getDeviceTimezone() },
+    });
+  },
+
+  getHistory(token: string, month?: string) {
     const tz = encodeURIComponent(getDeviceTimezone());
+    const monthParam = month && month.trim() ? `month=${encodeURIComponent(month.trim())}&` : '';
     return apiRequest<{ history: CompletionHistoryDTO }>(
-      `/api/progress/history?month=${encodeURIComponent(month)}&timezone=${tz}`,
+      `/api/progress/history?${monthParam}timezone=${tz}`,
       {
         method: 'GET',
         token,

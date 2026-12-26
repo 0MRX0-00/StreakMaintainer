@@ -4,6 +4,7 @@ import {
   completeDailyHabit,
   getCompletionHistory,
   getProgress,
+  uncompleteDailyHabit,
 } from '../services/progressService';
 import { ApiError } from '../utils/ApiError';
 
@@ -40,6 +41,27 @@ export async function handleCompleteProgress(
     const habitId =
       req.body && typeof req.body.habitId === 'string' ? req.body.habitId : undefined;
     const result = await completeDailyHabit(
+      req.userId,
+      extractTimezone(req),
+      undefined,
+      habitId
+    );
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function handleUncompleteProgress(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.userId) throw new ApiError(401, 'Unauthorized');
+    const habitId =
+      req.body && typeof req.body.habitId === 'string' ? req.body.habitId : undefined;
+    const result = await uncompleteDailyHabit(
       req.userId,
       extractTimezone(req),
       undefined,

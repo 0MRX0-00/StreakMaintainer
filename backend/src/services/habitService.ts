@@ -3,6 +3,7 @@ import { Habit, IHabit } from '../models/Habit';
 import { Progress } from '../models/Progress';
 import { ApiError } from '../utils/ApiError';
 import { getDayContext, resolveTimezone } from './dateService';
+import { syncTodayStreakState } from './progressService';
 
 export interface HabitDTO {
   id: string;
@@ -80,7 +81,7 @@ export async function getHabits(
   now?: Date
 ): Promise<HabitDTO[]> {
   const tz = resolveTimezone(timezone);
-  const { todayKey, yesterdayKey } = getDayContext(tz, now);
+  const { utcDate, todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
   const habits = await Habit.find({ userId: objectUserId }).sort({ createdAt: 1 });
@@ -100,7 +101,7 @@ export async function createHabit(
 ): Promise<HabitDTO> {
   const name = validateHabitName(rawName);
   const tz = resolveTimezone(timezone);
-  const { todayKey, yesterdayKey } = getDayContext(tz, now);
+  const { utcDate, todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
   const duplicate = await Habit.findOne({ userId: objectUserId, name });
@@ -119,6 +120,8 @@ export async function createHabit(
     timezone: tz,
   });
 
+  await syncTodayStreakState(objectUserId, tz, utcDate, todayKey, yesterdayKey);
+
   return toHabitDTO(habit, todayKey, yesterdayKey);
 }
 
@@ -131,7 +134,7 @@ export async function updateHabit(
 ): Promise<HabitDTO> {
   const name = validateHabitName(rawName);
   const tz = resolveTimezone(timezone);
-  const { todayKey, yesterdayKey } = getDayContext(tz, now);
+  const { utcDate, todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
   let updated: IHabit | null = null;
@@ -161,8 +164,12 @@ export async function updateHabit(
 
 export async function deleteHabit(
   userId: string,
-  habitId: string | undefined
+  habitId: string | undefined,
+  timezone?: string,
+  now?: Date
 ): Promise<void> {
+  const tz = resolveTimezone(timezone);
+  const { utcDate, todayKey, yesterdayKey } = getDayContext(tz, now);
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
   let deleted: IHabit | null = null;
@@ -185,8 +192,5 @@ export async function deleteHabit(
     throw new ApiError(404, 'Daily habit not found.');
   }
 
-  await Progress.updateOne(
-    { userId: objectUserId },
-    { $set: { currentStreak: 0 } }
-  );
+  await syncTodayStreakState(objectUserId, tz, utcDate, todayKey, yesterdayKey);
 }

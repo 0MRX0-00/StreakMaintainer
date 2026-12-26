@@ -129,33 +129,6 @@ export function PixelKeyIcon({ size = 22 }: IconProps) {
   );
 }
 
-/** Tiny Pixel Paw for 3-Month Tracking Matrix */
-export function PixelPawIcon({
-  size = 13,
-  filled = false,
-  fillColor = '#EC4899',
-  emptyColor = '#3D3852',
-}: {
-  size?: number;
-  filled?: boolean;
-  fillColor?: string;
-  emptyColor?: string;
-}) {
-  const c = filled ? fillColor : emptyColor;
-  return (
-    <Svg width={size} height={size} viewBox="0 0 11 10">
-      {/* Three toes */}
-      <Rect x="1" y="2" width="2" height="2" fill={c} />
-      <Rect x="4" y="0" width="3" height="2" fill={c} />
-      <Rect x="8" y="2" width="2" height="2" fill={c} />
-      {/* Pad */}
-      <Rect x="3" y="4" width="5" height="4" fill={c} />
-      <Rect x="2" y="5" width="7" height="3" fill={c} />
-      {!filled && <Rect x="4" y="5" width="3" height="2" fill="#242132" />}
-    </Svg>
-  );
-}
-
 /** Keyword-matched Pixel Quest Icon for Habits */
 export function PixelQuestIcon({ name, size = 26 }: { name: string; size?: number }) {
   const lower = name.toLowerCase();
@@ -397,42 +370,6 @@ export function PixelUnboxChestIcon({ size = 32 }: { size?: number }) {
       {/* Trim */}
       <Rect x="2" y="10" width="16" height="2" fill="#FDE047" />
       <Rect x="9" y="8" width="2" height="4" fill="#FEF08A" />
-    </Svg>
-  );
-}
-
-/** Cute Paw Prints for Habicat Calendar Matrix (Screenshot 1 & 8) */
-export function PixelPawPrint({
-  filled = false,
-  size = 14,
-  color = '#EC4899',
-}: {
-  filled?: boolean;
-  size?: number;
-  color?: string;
-}) {
-  if (filled) {
-    return (
-      <Svg width={size} height={size} viewBox="0 0 12 12">
-        {/* 4 toe pads */}
-        <Rect x="2" y="2" width="1.8" height="2" rx="0.5" fill={color} />
-        <Rect x="4.5" y="1" width="1.8" height="2" rx="0.5" fill={color} />
-        <Rect x="7" y="1" width="1.8" height="2" rx="0.5" fill={color} />
-        <Rect x="9" y="2" width="1.8" height="2" rx="0.5" fill={color} />
-        {/* Main pad */}
-        <Rect x="3.5" y="4.5" width="5.5" height="4.5" rx="1.5" fill={color} />
-      </Svg>
-    );
-  }
-
-  // Dotted / outlined paw
-  return (
-    <Svg width={size} height={size} viewBox="0 0 12 12">
-      <Rect x="2" y="2" width="1.8" height="2" rx="0.5" fill="#3D3752" />
-      <Rect x="4.5" y="1" width="1.8" height="2" rx="0.5" fill="#3D3752" />
-      <Rect x="7" y="1" width="1.8" height="2" rx="0.5" fill="#3D3752" />
-      <Rect x="9" y="2" width="1.8" height="2" rx="0.5" fill="#3D3752" />
-      <Rect x="3.5" y="4.5" width="5.5" height="4.5" rx="1.5" fill="#2E2840" />
     </Svg>
   );
 }

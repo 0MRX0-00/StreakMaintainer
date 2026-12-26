@@ -10,6 +10,7 @@ interface PixelHudBarProps {
   level: number;
   currentStreak: number;
   totalXp: number;
+  streakCompletedToday?: boolean;
   onPressRank: () => void;
   onPressSettings?: () => void;
 }
@@ -18,6 +19,7 @@ export function PixelHudBar({
   level,
   currentStreak,
   totalXp,
+  streakCompletedToday = false,
   onPressRank,
   onPressSettings,
 }: PixelHudBarProps) {
@@ -37,8 +39,22 @@ export function PixelHudBar({
         hitSlop={8}
         style={({ pressed }) => [styles.hudItemCenter, pressed && { opacity: 0.75 }]}
       >
-        <PixelHeartIcon size={19} />
-        <Text style={styles.hudText}>{currentStreak}d</Text>
+        <View
+          style={[
+            styles.streakPill,
+            streakCompletedToday && styles.streakPillCompleted,
+          ]}
+        >
+          <PixelHeartIcon size={17} />
+          <Text
+            style={[
+              styles.hudText,
+              streakCompletedToday && styles.streakTextCompleted,
+            ]}
+          >
+            {currentStreak}d
+          </Text>
+        </View>
         <View style={[styles.rankTag, { borderColor: league.accentColor + '88' }]}>
           <Text style={[styles.rankTagText, { color: league.accentColor }]} numberOfLines={1}>
             {league.crestEmoji}
@@ -107,6 +123,23 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontFamily: Fonts.pixel,
     fontSize: 14,
+  },
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radii.xs,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  streakPillCompleted: {
+    backgroundColor: 'rgba(34, 197, 94, 0.14)',
+    borderColor: 'rgba(34, 197, 94, 0.5)',
+  },
+  streakTextCompleted: {
+    color: '#22C55E',
   },
   rankTag: {
     flexDirection: 'row',

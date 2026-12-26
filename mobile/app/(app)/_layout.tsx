@@ -54,9 +54,9 @@ export default function AppTabsLayout() {
         }}
       />
 
-      {/* Tab 4: Profile, Stats (STR/INT/AGI) & Paw Matrix Journal */}
+      {/* Tab 4: Profile, Stats (STR/INT/AGI) & Monthly Activity Tracker */}
       <Tabs.Screen
-        name="calendar"
+        name="profile"
         options={{
           tabBarIcon: ({ focused }) => (
             <PixelTabIcon tab="profile" active={focused} size={24} />

@@ -1,4 +1,25 @@
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+async function getStoredItem(key: string): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(key);
+    }
+    return null;
+  }
+  return SecureStore.getItemAsync(key);
+}
+
+async function setStoredItem(key: string, value: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(key, value);
+    }
+    return;
+  }
+  await SecureStore.setItemAsync(key, value);
+}
 
 export type GearSlot = 'head' | 'upper' | 'lower' | 'back' | 'left' | 'right';
 export type ItemType = 'consumable' | 'gear' | 'egg' | 'potion' | 'food';
@@ -657,7 +678,7 @@ let isLoaded = false;
 export async function loadInventoryState(): Promise<PlayerInventoryState> {
   if (isLoaded) return cachedState;
   try {
-    const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+    const raw = await getStoredItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PlayerInventoryState>;
       cachedState = {
@@ -683,7 +704,7 @@ export async function loadInventoryState(): Promise<PlayerInventoryState> {
 export async function saveInventoryState(state: PlayerInventoryState): Promise<void> {
   cachedState = state;
   try {
-    await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(state));
+    await setStoredItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Non-fatal fallback
   }

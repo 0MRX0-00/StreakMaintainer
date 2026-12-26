@@ -10,10 +10,13 @@ import { User } from '../src/models/User';
 import {
   calculateLevel,
   completeDailyHabit,
+  computeStreakStats,
   getCharacterStage,
   getCompletionHistory,
   getProgress,
+  uncompleteDailyHabit,
 } from '../src/services/progressService';
+import { createHabit, deleteHabit } from '../src/services/habitService';
 
 const app = createApp();
 
@@ -237,14 +240,24 @@ describe('StreakUp Backend API', () => {
       const tz = 'America/New_York';
       const day1 = new Date('2026-03-07T15:00:00Z');
       const day2Dst = new Date('2026-03-08T15:00:00Z');
+      const day3Grace = new Date('2026-03-09T15:00:00Z');
       const day4AfterMiss = new Date('2026-03-10T15:00:00Z');
 
       await completeDailyHabit(userId, tz, day1);
       await completeDailyHabit(userId, tz, day2Dst);
+
+      // Yesterday grace: streak is still 2 and status is at_risk before completing day 3
+      const graceProgress = await getProgress(userId, tz, day3Grace);
+      expect(graceProgress.currentStreak).toBe(2);
+      expect(graceProgress.completedToday).toBe(false);
+      expect(graceProgress.streakStatus).toBe('at_risk');
+
       const r4 = await completeDailyHabit(userId, tz, day4AfterMiss);
 
       expect(r4.progress.currentStreak).toBe(1);
       expect(r4.progress.longestStreak).toBe(2);
+      expect(r4.progress.streakStatus).toBe('completed');
+      expect(r4.streakIncremented).toBe(true);
 
       const history = await getCompletionHistory(userId, '2026-03', tz, day4AfterMiss);
       expect(history.completedDates).toEqual([
@@ -253,6 +266,247 @@ describe('StreakUp Backend API', () => {
         '2026-03-10',
       ]);
       expect(history.longestStreak).toBe(2);
+      expect(history.streakDaysInMonth).toBe(3);
+      expect(history.totalActiveHabits).toBe(1);
+      expect(history.dailyActivity).toEqual([
+        { date: '2026-03-07', completedCount: 1, totalCount: 1, allCompleted: true },
+        { date: '2026-03-08', completedCount: 1, totalCount: 1, allCompleted: true },
+        { date: '2026-03-10', completedCount: 1, totalCount: 1, allCompleted: true },
+      ]);
+    });
+
+    it('enforces all-tasks-completed streak logic and supports uncomplete via API', async () => {
+      const reg = await registerAndGetAuth();
+      const token = reg.body.token;
+
+      const h1 = (
+        await request(app)
+          .post('/api/habit')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ name: 'LeetCode' })
+      ).body.habit.id;
+      const h2 = (
+        await request(app)
+          .post('/api/habit')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ name: 'Read 10 pages' })
+      ).body.habit.id;
+
+      // 1 of 2 completed -> +10 XP, streak stays 0
+      const c1 = await request(app)
+        .post('/api/progress/complete')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ habitId: h1, timezone: 'UTC' });
+      expect(c1.status).toBe(200);
+      expect(c1.body.xpAwarded).toBe(10);
+      expect(c1.body.streakIncremented).toBe(false);
+      expect(c1.body.progress.totalXp).toBe(10);
+      expect(c1.body.progress.currentStreak).toBe(0);
+      expect(c1.body.progress.completedToday).toBe(false);
+      expect(c1.body.progress.allCompletedToday).toBe(false);
+      expect(c1.body.progress.completedHabitsToday).toBe(1);
+      expect(c1.body.progress.totalHabitsToday).toBe(2);
+      expect(c1.body.progress.streakStatus).toBe('inactive');
+
+      // Uncomplete a habit that is NOT completed today -> 409
+      const badUncomplete = await request(app)
+        .post('/api/progress/uncomplete')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ habitId: h2, timezone: 'UTC' });
+      expect(badUncomplete.status).toBe(409);
+
+      // 2 of 2 completed -> streak becomes 1
+      const c2 = await request(app)
+        .post('/api/progress/complete')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ habitId: h2, timezone: 'UTC' });
+      expect(c2.status).toBe(200);
+      expect(c2.body.streakIncremented).toBe(true);
+      expect(c2.body.progress.totalXp).toBe(20);
+      expect(c2.body.progress.currentStreak).toBe(1);
+      expect(c2.body.progress.longestStreak).toBe(1);
+      expect(c2.body.progress.completedToday).toBe(true);
+      expect(c2.body.progress.allCompletedToday).toBe(true);
+      expect(c2.body.progress.streakStatus).toBe('completed');
+
+      const historyAll = await request(app)
+        .get('/api/progress/history?timezone=UTC')
+        .set('Authorization', `Bearer ${token}`);
+      expect(historyAll.body.history.completedDates).toEqual([
+        historyAll.body.history.todayKey,
+      ]);
+      expect(historyAll.body.history.streakDaysInMonth).toBe(1);
+      expect(historyAll.body.history.totalActiveHabits).toBe(2);
+      expect(historyAll.body.history.dailyActivity).toEqual([
+        {
+          date: historyAll.body.history.todayKey,
+          completedCount: 2,
+          totalCount: 2,
+          allCompleted: true,
+        },
+      ]);
+
+      // Uncomplete 1 habit -> -10 XP, streak reverts to 0
+      const u1 = await request(app)
+        .post('/api/progress/uncomplete')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ habitId: h2, timezone: 'UTC' });
+      expect(u1.status).toBe(200);
+      expect(u1.body.uncompletedHabitId).toBe(h2);
+      expect(u1.body.xpDeducted).toBe(10);
+      expect(u1.body.progress.totalXp).toBe(10);
+      expect(u1.body.progress.currentStreak).toBe(0);
+      expect(u1.body.progress.completedToday).toBe(false);
+      expect(u1.body.progress.completedHabitsToday).toBe(1);
+      expect(u1.body.progress.totalHabitsToday).toBe(2);
+
+      // Uncomplete again -> 409
+      const u2 = await request(app)
+        .post('/api/progress/uncomplete')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ habitId: h2, timezone: 'UTC' });
+      expect(u2.status).toBe(409);
+
+      // Re-complete -> idempotently back to 1 (no double count)
+      const c2Again = await request(app)
+        .post('/api/progress/complete')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ habitId: h2, timezone: 'UTC' });
+      expect(c2Again.status).toBe(200);
+      expect(c2Again.body.streakIncremented).toBe(true);
+      expect(c2Again.body.progress.currentStreak).toBe(1);
+      expect(c2Again.body.progress.longestStreak).toBe(1);
+      expect(c2Again.body.progress.totalXp).toBe(20);
+    });
+
+    it('handles mid-day habit addition and deletion without wiping prior streak days', async () => {
+      const reg = await registerAndGetAuth();
+      const userId = reg.body.user.id;
+      const tz = 'UTC';
+
+      const day1 = new Date('2026-03-07T12:00:00Z');
+      const day2 = new Date('2026-03-08T12:00:00Z');
+      const day3 = new Date('2026-03-09T12:00:00Z');
+
+      const h1 = await createHabit(userId, 'Habit 1', tz, day1);
+      const h2 = await createHabit(userId, 'Habit 2', tz, day1);
+
+      // Day 1: complete both -> streak 1
+      await completeDailyHabit(userId, tz, day1, h1.id);
+      const d1 = await completeDailyHabit(userId, tz, day1, h2.id);
+      expect(d1.progress.currentStreak).toBe(1);
+
+      // Day 2: complete both -> streak 2
+      await completeDailyHabit(userId, tz, day2, h1.id);
+      const d2 = await completeDailyHabit(userId, tz, day2, h2.id);
+      expect(d2.progress.currentStreak).toBe(2);
+
+      // Day 2 mid-day: add 3rd habit -> pauses today's streak, preserves day 1!
+      const h3 = await createHabit(userId, 'Habit 3', tz, day2);
+      const paused = await getProgress(userId, tz, day2);
+      expect(paused.currentStreak).toBe(1);
+      expect(paused.completedToday).toBe(false);
+      expect(paused.completedHabitsToday).toBe(2);
+      expect(paused.totalHabitsToday).toBe(3);
+      expect(paused.streakStatus).toBe('at_risk');
+
+      // Delete incomplete 3rd habit -> remaining 2 are done, streak completes to 2 again
+      await deleteHabit(userId, h3.id, tz, day2);
+      const restored = await getProgress(userId, tz, day2);
+      expect(restored.currentStreak).toBe(2);
+      expect(restored.longestStreak).toBe(2);
+      expect(restored.completedToday).toBe(true);
+      expect(restored.streakStatus).toBe('completed');
+
+      // Day 3 (before completing today): delete Habit 2 -> NEVER wipes prior 2-day streak!
+      await deleteHabit(userId, h2.id, tz, day3);
+      const afterDeleteDay3 = await getProgress(userId, tz, day3);
+      expect(afterDeleteDay3.currentStreak).toBe(2);
+      expect(afterDeleteDay3.longestStreak).toBe(2);
+      expect(afterDeleteDay3.streakStatus).toBe('at_risk');
+
+      // History distinguishes partial day if user only finishes 1 of 2 on day 4
+      const h4 = await createHabit(userId, 'Habit 4', tz, day3);
+      await completeDailyHabit(userId, tz, day3, h1.id);
+      const partialHistory = await getCompletionHistory(userId, '2026-03', tz, day3);
+      expect(partialHistory.completedDates).toEqual(['2026-03-07', '2026-03-08']);
+      expect(partialHistory.streakDaysInMonth).toBe(2);
+      expect(partialHistory.dailyActivity).toEqual([
+        { date: '2026-03-07', completedCount: 2, totalCount: 2, allCompleted: true },
+        { date: '2026-03-08', completedCount: 2, totalCount: 2, allCompleted: true },
+        { date: '2026-03-09', completedCount: 1, totalCount: 2, allCompleted: false },
+      ]);
+      expect(h4.name).toBe('Habit 4');
+
+      // Pure helper DST check
+      const stats = computeStreakStats(
+        ['2026-03-07', '2026-03-08', '2026-03-09', '2026-03-08'],
+        '2026-03-10',
+        '2026-03-09'
+      );
+      expect(stats.streakDates).toEqual(['2026-03-07', '2026-03-08', '2026-03-09']);
+      expect(stats.currentStreak).toBe(3);
+      expect(stats.longestStreak).toBe(3);
+      expect(stats.completedToday).toBe(false);
+      expect(stats.streakStatus).toBe('at_risk');
+    });
+
+    it('preserves legacy longestStreak during backfill and rejects invalid month values', async () => {
+      const reg = await registerAndGetAuth();
+      const userId = reg.body.user.id;
+      const token = reg.body.token;
+      const tz = 'UTC';
+      const day = new Date('2026-04-10T12:00:00Z');
+
+      await createHabit(userId, 'Legacy Habit', tz, new Date('2026-04-01T12:00:00Z'));
+
+      // Seed legacy Progress doc with empty streakDates and longestStreak > currentStreak
+      await Progress.updateOne(
+        { userId },
+        {
+          $set: {
+            streakDates: [],
+            currentStreak: 3,
+            longestStreak: 7,
+            lastCompletedDayKey: '2026-04-09',
+            lastCompletedDate: new Date('2026-04-09T12:00:00Z'),
+            totalXp: 30,
+          },
+        },
+        { upsert: true }
+      );
+
+      const beforeComplete = await getProgress(userId, tz, day);
+      expect(beforeComplete.currentStreak).toBe(3);
+      expect(beforeComplete.longestStreak).toBe(7);
+
+      const historyBefore = await getCompletionHistory(userId, '2026-04', tz, day);
+      expect(historyBefore.currentStreak).toBe(3);
+      expect(historyBefore.longestStreak).toBe(7);
+
+      const completed = await completeDailyHabit(userId, tz, day);
+      expect(completed.progress.currentStreak).toBe(4);
+      expect(completed.progress.longestStreak).toBe(7);
+
+      const persisted = await Progress.findOne({ userId }).lean();
+      expect(persisted?.longestStreak).toBe(7);
+      expect(persisted?.streakDates).toEqual([
+        '2026-04-07',
+        '2026-04-08',
+        '2026-04-09',
+        '2026-04-10',
+      ]);
+
+      // Reject invalid months
+      const badMonth13 = await request(app)
+        .get('/api/progress/history?month=2026-13&timezone=UTC')
+        .set('Authorization', `Bearer ${token}`);
+      expect(badMonth13.status).toBe(400);
+
+      const badMonth00 = await request(app)
+        .get('/api/progress/history?month=2026-00&timezone=UTC')
+        .set('Authorization', `Bearer ${token}`);
+      expect(badMonth00.status).toBe(400);
     });
 
     it('calculates levels and character evolution stages accurately', async () => {

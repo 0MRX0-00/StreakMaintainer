@@ -2,7 +2,7 @@
 // Top HUD bar -> Horizontal Hero Card -> 7-Day Week Strip -> Habits/Quest List + Floating '+' FAB
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -49,8 +49,10 @@ export default function DashboardScreen() {
   const [progress, setProgress] = useState<ProgressDTO | null>(null);
   const [inv, setInv] = useState<PlayerInventoryState | null>(null);
   const [bossHitNotice, setBossHitNotice] = useState<string | null>(null);
+  const [streakNotice, setStreakNotice] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [completingHabitId, setCompletingHabitId] = useState<string | null>(null);
+  const mutatingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [celebrationCount, setCelebrationCount] = useState(0);
   const [isRankModalOpen, setIsRankModalOpen] = useState(false);
@@ -120,6 +122,7 @@ export default function DashboardScreen() {
     setProgress((prev) =>
       prev ? { ...prev, habits: [...prev.habits, res.habit] } : prev
     );
+    await loadProgress(false);
   }
 
   async function handleUpdateHabit(id: string, name: string) {
@@ -145,6 +148,7 @@ export default function DashboardScreen() {
     );
     try {
       await api.deleteHabit(token, id);
+      await loadProgress(false);
     } catch (err) {
       setProgress(previous);
       handleApiError(err);
@@ -152,17 +156,25 @@ export default function DashboardScreen() {
   }
 
   async function handleMarkDone(habitId: string) {
-    if (!token || !progress || completingHabitId) return;
+    if (!token || !progress || mutatingRef.current) return;
     const targetHabit = progress.habits.find((h) => h.id === habitId);
     if (!targetHabit || targetHabit.completedToday) return;
 
     const previous = progress;
     const prevStage = progress.characterStage;
+    const doneCountBefore = progress.habits.filter((h) => h.completedToday).length;
+    const nextDoneCount = doneCountBefore + 1;
+    const completesAllToday =
+      progress.habits.length > 0 && nextDoneCount === progress.habits.length;
+
     const nextTotalXp = progress.totalXp + 10;
     const nextLevel = Math.floor(nextTotalXp / 100) + 1;
     const nextStage = getStageForLevel(nextLevel);
-    const nextStreak = progress.currentStreak + 1;
+    const nextStreak = completesAllToday
+      ? progress.currentStreak + 1
+      : progress.currentStreak;
 
+    mutatingRef.current = true;
     setCompletingHabitId(habitId);
     setError(null);
     setProgress({
@@ -173,38 +185,121 @@ export default function DashboardScreen() {
       characterStage: nextStage,
       currentStreak: nextStreak,
       longestStreak: Math.max(progress.longestStreak, nextStreak),
+      completedToday: completesAllToday,
+      allCompletedToday: completesAllToday,
+      completedHabitsToday: nextDoneCount,
+      totalHabitsToday: progress.habits.length,
+      streakStatus: completesAllToday
+        ? 'completed'
+        : nextStreak > 0
+          ? 'at_risk'
+          : 'inactive',
       habits: progress.habits.map((h) =>
         h.id === habitId
           ? { ...h, completedToday: true, currentStreak: h.currentStreak + 1 }
           : h
       ),
     });
-    setCelebrationCount((c) => c + 1);
-
-    if (nextLevel > progress.currentLevel) {
-      setLevelUpState({
-        visible: true,
-        newLevel: nextLevel,
-        evolved: nextStage !== prevStage,
-      });
-    }
 
     try {
       const result = await api.completeHabit(token, habitId);
       setProgress(result.progress);
-      // Attack active Habitica Boss Quest
-      const bossRes = await attackBoss(35);
-      setInv(bossRes.newState);
-      if (bossRes.bossDefeated) {
-        setBossHitNotice('🎉 BOSS SLAIN! Earned +500 GP Gold & +100 Free Gems!');
-      } else {
-        setBossHitNotice("💥 -35 DMG to The Dread Drag'on! +25 GP Gold!");
+      setCelebrationCount((c) => c + 1);
+
+      if (result.leveledUp) {
+        setLevelUpState({
+          visible: true,
+          newLevel: result.progress.currentLevel,
+          evolved: result.progress.characterStage !== prevStage,
+        });
       }
-      setTimeout(() => setBossHitNotice(null), 3500);
+
+      if (result.streakIncremented) {
+        const s = result.progress.currentStreak;
+        setStreakNotice(`🔥 Streak increased to ${s} ${s === 1 ? 'day' : 'days'}!`);
+        setTimeout(() => setStreakNotice(null), 3500);
+      }
+
+      // Isolate local Habitica Boss attack so storage errors never roll back server completion
+      try {
+        const bossRes = await attackBoss(35);
+        setInv(bossRes.newState);
+        if (bossRes.bossDefeated) {
+          setBossHitNotice('🎉 BOSS SLAIN! Earned +500 GP Gold & +100 Free Gems!');
+        } else {
+          setBossHitNotice("💥 -35 DMG to The Dread Drag'on! +25 GP Gold!");
+        }
+        setTimeout(() => setBossHitNotice(null), 3500);
+      } catch {
+        // Non-fatal local boss update error
+      }
     } catch (err) {
       setProgress(previous);
       handleApiError(err);
     } finally {
+      mutatingRef.current = false;
+      setCompletingHabitId(null);
+    }
+  }
+
+  async function handleToggleHabit(habitId: string) {
+    if (!token || !progress || mutatingRef.current) return;
+    const targetHabit = progress.habits.find((h) => h.id === habitId);
+    if (!targetHabit) return;
+
+    if (!targetHabit.completedToday) {
+      await handleMarkDone(habitId);
+      return;
+    }
+
+    const previous = progress;
+    const wasAllCompleted =
+      progress.habits.length > 0 &&
+      progress.habits.every((h) => h.completedToday);
+    const nextDoneCount = Math.max(
+      0,
+      progress.habits.filter((h) => h.completedToday).length - 1
+    );
+    const nextTotalXp = Math.max(0, progress.totalXp - 10);
+    const nextLevel = Math.floor(nextTotalXp / 100) + 1;
+    const nextStreak = wasAllCompleted
+      ? Math.max(0, progress.currentStreak - 1)
+      : progress.currentStreak;
+
+    mutatingRef.current = true;
+    setCompletingHabitId(habitId);
+    setError(null);
+    setProgress({
+      ...progress,
+      totalXp: nextTotalXp,
+      currentLevel: nextLevel,
+      xpIntoLevel: nextTotalXp % 100,
+      characterStage: getStageForLevel(nextLevel),
+      currentStreak: nextStreak,
+      completedToday: false,
+      allCompletedToday: false,
+      completedHabitsToday: nextDoneCount,
+      totalHabitsToday: progress.habits.length,
+      streakStatus: nextStreak > 0 ? 'at_risk' : 'inactive',
+      habits: progress.habits.map((h) =>
+        h.id === habitId
+          ? {
+              ...h,
+              completedToday: false,
+              currentStreak: Math.max(0, h.currentStreak - 1),
+            }
+          : h
+      ),
+    });
+
+    try {
+      const result = await api.uncompleteHabit(token, habitId);
+      setProgress(result.progress);
+    } catch (err) {
+      setProgress(previous);
+      handleApiError(err);
+    } finally {
+      mutatingRef.current = false;
       setCompletingHabitId(null);
     }
   }
@@ -228,9 +323,28 @@ export default function DashboardScreen() {
   const level = progress?.currentLevel ?? 1;
   const stage = progress?.characterStage ?? 'Beginner';
   const currentStreak = progress?.currentStreak ?? 0;
+  const longestStreak = progress?.longestStreak ?? 0;
   const totalXp = progress?.totalXp ?? 0;
   const habits = progress?.habits ?? [];
   const doneCount = habits.filter((h) => h.completedToday).length;
+  const allCompletedToday =
+    progress?.allCompletedToday ?? (habits.length > 0 && doneCount === habits.length);
+  const streakStatus =
+    progress?.streakStatus ??
+    (allCompletedToday ? 'completed' : currentStreak > 0 ? 'at_risk' : 'inactive');
+  const remainingCount = Math.max(0, habits.length - doneCount);
+  const progressPct = habits.length > 0 ? (doneCount / habits.length) * 100 : 0;
+  const flameColor = allCompletedToday
+    ? '#22C55E'
+    : streakStatus === 'at_risk'
+      ? '#F59E0B'
+      : Colors.textMuted;
+  const streakPrompt =
+    habits.length === 0
+      ? 'Add daily tasks to start your streak'
+      : allCompletedToday
+        ? "All tasks completed! Today's streak is locked in"
+        : `Complete ${remainingCount} more ${remainingCount === 1 ? 'task' : 'tasks'} today to increase your streak!`;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -239,6 +353,7 @@ export default function DashboardScreen() {
         level={level}
         currentStreak={currentStreak}
         totalXp={totalXp}
+        streakCompletedToday={allCompletedToday}
         onPressRank={() => setIsRankModalOpen(true)}
         onPressSettings={() => router.push('/settings')}
       />
@@ -300,6 +415,12 @@ export default function DashboardScreen() {
           ))}
         </View>
 
+        {streakNotice ? (
+          <View style={styles.streakNoticeBox}>
+            <Text style={styles.streakNoticeText}>{streakNotice}</Text>
+          </View>
+        ) : null}
+
         {bossHitNotice ? (
           <View style={styles.bossNoticeBox}>
             <Text style={styles.bossNoticeText}>{bossHitNotice}</Text>
@@ -353,6 +474,60 @@ export default function DashboardScreen() {
           </View>
         ) : null}
 
+        {/* LeetCode-style All-Tasks Streak Status Card */}
+        <View
+          style={[
+            styles.streakCard,
+            allCompletedToday && styles.streakCardCompleted,
+            streakStatus === 'at_risk' && !allCompletedToday && styles.streakCardAtRisk,
+          ]}
+        >
+          <View style={styles.streakCardTop}>
+            <View style={styles.streakCardLeft}>
+              <Ionicons
+                name={allCompletedToday || streakStatus === 'at_risk' ? 'flame' : 'flame-outline'}
+                size={22}
+                color={flameColor}
+              />
+              <Text style={[styles.streakCardTitle, allCompletedToday && { color: '#4ADE80' }]}>
+                {currentStreak} Day Streak
+              </Text>
+            </View>
+            <Text style={styles.streakBestText}>Best: {longestStreak}d</Text>
+          </View>
+
+          <View style={styles.streakBarRow}>
+            <View style={styles.streakBarTrack}>
+              <View
+                style={[
+                  styles.streakBarFill,
+                  {
+                    width: `${progressPct}%`,
+                    backgroundColor: allCompletedToday
+                      ? '#22C55E'
+                      : streakStatus === 'at_risk'
+                        ? '#F59E0B'
+                        : Colors.primary,
+                  },
+                ]}
+              />
+            </View>
+            <Text style={styles.streakTaskCount}>
+              {doneCount}/{habits.length} tasks
+            </Text>
+          </View>
+
+          <Text
+            style={[
+              styles.streakPrompt,
+              allCompletedToday && { color: '#86EFAC' },
+              streakStatus === 'at_risk' && !allCompletedToday && { color: '#FCD34D' },
+            ]}
+          >
+            {streakPrompt}
+          </Text>
+        </View>
+
         {/* Habit Quest List / Empty Cat State */}
         <View style={styles.questWrap}>
           <HabitCard
@@ -360,7 +535,7 @@ export default function DashboardScreen() {
             onCreateHabit={handleCreateHabit}
             onUpdateHabit={handleUpdateHabit}
             onDeleteHabit={handleDeleteHabit}
-            onCompleteHabit={handleMarkDone}
+            onCompleteHabit={handleToggleHabit}
             completingHabitId={completingHabitId}
             isAddModalOpen={isAddModalOpen}
             onCloseAddModal={() => setIsAddModalOpen(false)}
@@ -472,6 +647,85 @@ const styles = StyleSheet.create({
   todayPillText: {
     color: '#FFFFFF',
     fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+
+  // LeetCode Streak Status Card
+  streakNoticeBox: {
+    backgroundColor: 'rgba(34, 197, 94, 0.18)',
+    borderWidth: 1,
+    borderColor: '#22C55E',
+    borderRadius: Radii.sm,
+    padding: 8,
+    marginHorizontal: Spacing.md,
+    marginBottom: 10,
+    alignItems: 'center',
+  },
+  streakNoticeText: {
+    color: '#86EFAC',
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+  streakCard: {
+    backgroundColor: Colors.cardBackground,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: Radii.md,
+    padding: 12,
+    marginHorizontal: Spacing.md,
+    marginBottom: 12,
+    gap: 8,
+  },
+  streakCardCompleted: {
+    borderColor: '#22C55E',
+    backgroundColor: 'rgba(34, 197, 94, 0.08)',
+  },
+  streakCardAtRisk: {
+    borderColor: '#F59E0B88',
+  },
+  streakCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  streakCardLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  streakCardTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Fonts.pixel,
+    fontSize: 15,
+  },
+  streakBestText: {
+    color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
+    fontSize: 12,
+  },
+  streakBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  streakBarTrack: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.trackBg,
+    overflow: 'hidden',
+  },
+  streakBarFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  streakTaskCount: {
+    color: Colors.textSecondary,
+    fontFamily: Fonts.pixel,
+    fontSize: 11,
+  },
+  streakPrompt: {
+    color: Colors.textSecondary,
     fontSize: 12,
   },
 
