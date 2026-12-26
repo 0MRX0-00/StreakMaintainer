@@ -264,9 +264,7 @@ body {
   .animate-progress-shimmer,
   .animate-checkbox-pop,
   .animate-fade-up,
-  .animate-toast-slide-in,
-  .animate-confetti-fall,
-  .animate-popper-burst {
+  .animate-toast-slide-in {
     animation: none !important;
   }
 

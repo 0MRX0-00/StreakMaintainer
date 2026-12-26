@@ -329,7 +329,6 @@ export function useDailyReminder({
       settings,
       todayLog,
       metrics,
-      new Date(),
     ).then((result) => {
       if (seq !== syncSeqRef.current) return;
       setScheduledCount(result.scheduledCount);

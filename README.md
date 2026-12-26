@@ -4,21 +4,21 @@ A local-first, **Obsidian + Ember + Emerald** glassmorphic daily habit and strea
 
 ## Download Android App (APK)
 
-Install **StreakForge v2.1.0** directly on Android as a standalone, **100% offline** app (all data stays in local device storage):
+Install **StreakForge v2.1.1** directly on Android as a standalone, **100% offline** app (all data stays in local device storage):
 
-- **Direct APK Download:** [StreakForge-v2.1.0.apk](https://github.com/0MRX0-00/StreakMaintainer/releases/download/v2.1.0/StreakForge-v2.1.0.apk)
+- **Direct APK Download:** [StreakForge-v2.1.1.apk](https://github.com/0MRX0-00/StreakMaintainer/releases/download/v2.1.1/StreakForge-v2.1.1.apk)
 - **Latest Release:** [StreakMaintainer Releases (latest)](https://github.com/0MRX0-00/StreakMaintainer/releases/latest)
-- **Release Page:** [v2.1.0 — StreakForge](https://github.com/0MRX0-00/StreakMaintainer/releases/tag/v2.1.0)
+- **Release Page:** [v2.1.1 — StreakForge](https://github.com/0MRX0-00/StreakMaintainer/releases/tag/v2.1.1)
 
 | Property | Value |
 | --- | --- |
 | Package ID | `com.streakforge.app` |
-| Version | `2.1.0` (`versionCode 3`) |
+| Version | `2.1.1` (`versionCode 4`) |
 | Android Compatibility | `minSdk 22` (Android 5.1+) / `targetSdk 34` (Android 14) |
 | Size | `3,449,162` bytes (~3.29 MB) |
 | Signature | `RSA 2048` (`SHA256withRSA`), APK Signature Schemes **v1 + v2 + v3** |
-| Cert SHA-256 | `550e72ca10316fee0c66071145c8b3102a0c696d411eeb2018933395fe08f42e` |
-| APK SHA-256 | `1EF1534D4B65F4A569C386A1B8DCF7839469FA31816445266F3423CB0FD57519` |
+| Cert SHA-256 | `c27a0977896cce24fb50e83d38507a717d32482353e00dd094cdd47a7ee2f432` |
+| APK SHA-256 | `030433D3381AAA2C62285EFA5AA57785CBCCB6200D0D04B294B47CD6F46A820F` |
 | Offline | 100% offline — local-only storage (`localStorage`), no account or server required |
 
 ## Features

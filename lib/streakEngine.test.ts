@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DailyLog, ReminderSettings, StreakMetrics, Task } from '@/types/streak';
 import {
   addDaysToDateKey,
@@ -513,5 +513,109 @@ describe('smart reminders', () => {
     );
     expect(freshSchedule).toHaveLength(3);
     expect(freshSchedule[1].title.toLowerCase()).toContain('check-in');
+  });
+});
+
+describe('native notification scheduling', () => {
+  it('omits sound on Android notification objects and verifies pending count', async () => {
+    vi.resetModules();
+
+    const createChannel = vi.fn().mockResolvedValue(undefined);
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    const checkPermissions = vi.fn().mockResolvedValue({ display: 'granted' });
+    const schedule = vi.fn().mockResolvedValue({ notifications: [] });
+    const getPending = vi.fn().mockResolvedValue({
+      notifications: [
+        { id: 1001 },
+        { id: 1002 },
+        { id: 1003 },
+        { id: 1004 },
+        { id: 1005 },
+        { id: 1006 },
+        { id: 1007 },
+      ],
+    });
+
+    vi.doMock('@capacitor/core', () => ({
+      Capacitor: {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android',
+      },
+    }));
+
+    vi.doMock('@capacitor/local-notifications', () => ({
+      LocalNotifications: {
+        createChannel,
+        cancel,
+        checkPermissions,
+        schedule,
+        getPending,
+      },
+    }));
+
+    const {
+      syncNativeDailyReminders,
+      CHANNEL_SOUND_ID,
+      CHANNEL_SILENT_ID,
+    } = await import('@/lib/nativeNotifications');
+
+    const incompleteToday = makePartialDay('2026-12-26', 1, 3);
+    const metrics: StreakMetrics = {
+      currentStreak: 4,
+      maxStreak: 4,
+      monthlyStreakDays: 4,
+      monthlyCompletionRate: 80,
+      daysInSelectedMonth: 31,
+      streakState: 'pending',
+      lastCompletedDate: '2026-12-25',
+    };
+    const morningNow = new Date(2026, 11, 26, 10, 0, 0);
+
+    const soundResult = await syncNativeDailyReminders(
+      {
+        enabled: true,
+        time: '20:00',
+        soundEnabled: true,
+        lastNotifiedDate: null,
+      },
+      incompleteToday,
+      metrics,
+      morningNow,
+    );
+
+    expect(createChannel).toHaveBeenCalledTimes(2);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    const scheduledPayloads = schedule.mock.calls[0][0].notifications;
+    expect(scheduledPayloads).toHaveLength(7);
+    for (const item of scheduledPayloads) {
+      expect(item.channelId).toBe(CHANNEL_SOUND_ID);
+      expect(item.smallIcon).toBe('ic_stat_flame');
+      expect(item.iconColor).toBe('#f97316');
+      expect(item.schedule.allowWhileIdle).toBe(true);
+      expect('sound' in item).toBe(false);
+    }
+    expect(getPending).toHaveBeenCalledTimes(1);
+    expect(soundResult.scheduledCount).toBe(7);
+    expect(soundResult.nextFireAt).not.toBeNull();
+
+    // Silent mode uses silent channel and still omits notification-level sound on Android
+    schedule.mockClear();
+    await syncNativeDailyReminders(
+      {
+        enabled: true,
+        time: '20:00',
+        soundEnabled: false,
+        lastNotifiedDate: null,
+      },
+      incompleteToday,
+      metrics,
+      morningNow,
+    );
+    const silentPayloads = schedule.mock.calls[0][0].notifications;
+    expect(silentPayloads[0].channelId).toBe(CHANNEL_SILENT_ID);
+    expect('sound' in silentPayloads[0]).toBe(false);
+
+    vi.doUnmock('@capacitor/core');
+    vi.doUnmock('@capacitor/local-notifications');
   });
 });

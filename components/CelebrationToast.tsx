@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Flame, Sparkles, Trophy, X } from 'lucide-react';
 import type { StreakCelebrationEvent } from '@/types/streak';
 
@@ -17,8 +17,8 @@ interface ConfettiParticle {
   id: number;
   left: string;
   color: string;
-  delay: string;
-  duration: string;
+  delayMs: number;
+  durationMs: number;
   driftX: string;
   width: number;
   height: number;
@@ -30,8 +30,8 @@ interface PopperParticle {
   originLeft: string;
   originTop: string;
   color: string;
-  delay: string;
-  duration: string;
+  delayMs: number;
+  durationMs: number;
   x1: string;
   y1: string;
   x2: string;
@@ -78,14 +78,14 @@ const CONFETTI_PARTICLES: readonly ConfettiParticle[] = Array.from(
     const spread = (index * 3.4 + 2) % 96;
     const drift = ((index % 7) - 3) * 32;
     const delayMs = (index % 6) * 75;
-    const durationS = 2.05 + (index % 5) * 0.24;
+    const durationMs = Math.round((2.05 + (index % 5) * 0.24) * 1000);
     const isCircle = index % 3 === 0;
     return {
       id: index,
       left: `${spread.toFixed(1)}%`,
       color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
-      delay: `${delayMs}ms`,
-      duration: `${durationS.toFixed(2)}s`,
+      delayMs,
+      durationMs,
       driftX: `${drift}px`,
       width: isCircle ? 8 : 7,
       height: isCircle ? 8 : 13,
@@ -109,7 +109,7 @@ function buildPopperParticles(): PopperParticle[] {
       const fallDrift = spreadX + 35 + ((i * 19) % 105);
       const dropY = 110 + ((i * 37) % 190);
       const shapeMod = i % 3;
-      const durationS = 1.45 + (i % 5) * 0.14;
+      const durationMs = Math.round((1.45 + (i % 5) * 0.14) * 1000);
       const delayMs = (i % 4) * 35;
 
       particles.push({
@@ -117,8 +117,8 @@ function buildPopperParticles(): PopperParticle[] {
         originLeft,
         originTop: '62%',
         color: POPPER_COLORS[idx % POPPER_COLORS.length],
-        delay: `${delayMs}ms`,
-        duration: `${durationS.toFixed(2)}s`,
+        delayMs,
+        durationMs,
         x1: `${Math.round(dir * spreadX)}px`,
         y1: `${Math.round(-liftY)}px`,
         x2: `${Math.round(dir * fallDrift)}px`,
@@ -142,8 +142,8 @@ function buildPopperParticles(): PopperParticle[] {
       originLeft: `${leftPct.toFixed(1)}%`,
       originTop: '-2%',
       color: POPPER_COLORS[(idx + 2) % POPPER_COLORS.length],
-      delay: `${(i % 5) * 50}ms`,
-      duration: `${(1.6 + (i % 4) * 0.15).toFixed(2)}s`,
+      delayMs: (i % 5) * 50,
+      durationMs: Math.round((1.6 + (i % 4) * 0.15) * 1000),
       x1: `${Math.round(drift * 0.55)}px`,
       y1: `${110 + (i % 3) * 55}px`,
       x2: `${Math.round(drift)}px`,
@@ -163,6 +163,7 @@ const POPPER_PARTICLES: readonly PopperParticle[] = buildPopperParticles();
 
 export function ConfettiPoppers({ burstId }: ConfettiPoppersProps) {
   const [activeBurstId, setActiveBurstId] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (burstId <= 0) return;
@@ -173,13 +174,64 @@ export function ConfettiPoppers({ burstId }: ConfettiPoppersProps) {
     return () => window.clearTimeout(timer);
   }, [burstId]);
 
+  useEffect(() => {
+    if (activeBurstId === null) return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    const animations: Animation[] = [];
+    Array.from(container.children).forEach((child, index) => {
+      const particle = POPPER_PARTICLES[index];
+      if (!particle || !(child instanceof HTMLElement)) return;
+
+      if (typeof child.animate === 'function') {
+        animations.push(
+          child.animate(
+            [
+              {
+                opacity: 1,
+                transform: 'translate3d(0, 0, 0) scale(0.35) rotate(0deg)',
+              },
+              {
+                offset: 0.28,
+                opacity: 1,
+                transform: `translate3d(${particle.x1}, ${particle.y1}, 0) scale(1.1) rotate(${particle.r1})`,
+              },
+              {
+                offset: 0.72,
+                opacity: 0.95,
+              },
+              {
+                opacity: 0,
+                transform: `translate3d(${particle.x2}, ${particle.y2}, 0) scale(0.8) rotate(${particle.r2})`,
+              },
+            ],
+            {
+              duration: particle.durationMs,
+              delay: particle.delayMs,
+              easing: 'cubic-bezier(0.18, 0.72, 0.34, 1)',
+              fill: 'forwards',
+            },
+          ),
+        );
+      } else {
+        child.classList.add('animate-popper-burst');
+      }
+    });
+
+    return () => {
+      animations.forEach((anim) => anim.cancel());
+    };
+  }, [activeBurstId]);
+
   if (activeBurstId === null) return null;
 
   return (
     <div
+      ref={containerRef}
       key={activeBurstId}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-50 overflow-hidden motion-reduce:hidden"
+      className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
     >
       {POPPER_PARTICLES.map((particle) => {
         const style: CSSProperties & {
@@ -197,19 +249,19 @@ export function ConfettiPoppers({ burstId }: ConfettiPoppersProps) {
           height: `${particle.height}px`,
           backgroundColor: particle.color,
           borderRadius: particle.borderRadius,
-          animationDelay: particle.delay,
+          animationDelay: `${particle.delayMs}ms`,
           '--pop-x1': particle.x1,
           '--pop-y1': particle.y1,
           '--pop-x2': particle.x2,
           '--pop-y2': particle.y2,
           '--pop-r1': particle.r1,
           '--pop-r2': particle.r2,
-          '--pop-duration': particle.duration,
+          '--pop-duration': `${particle.durationMs}ms`,
         };
         return (
           <span
             key={particle.id}
-            className="animate-popper-burst absolute opacity-0"
+            className="absolute opacity-0"
             style={style}
           />
         );
@@ -219,6 +271,8 @@ export function ConfettiPoppers({ burstId }: ConfettiPoppersProps) {
 }
 
 export function CelebrationToast({ event, onDismiss }: CelebrationToastProps) {
+  const confettiRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (!event) return;
     const timer = window.setTimeout(() => {
@@ -227,6 +281,51 @@ export function CelebrationToast({ event, onDismiss }: CelebrationToastProps) {
     return () => window.clearTimeout(timer);
   }, [event, onDismiss]);
 
+  useEffect(() => {
+    if (!event) return;
+    const container = confettiRef.current;
+    if (!container) return;
+
+    const animations: Animation[] = [];
+    Array.from(container.children).forEach((child, index) => {
+      const particle = CONFETTI_PARTICLES[index];
+      if (!particle || !(child instanceof HTMLElement)) return;
+
+      if (typeof child.animate === 'function') {
+        animations.push(
+          child.animate(
+            [
+              {
+                opacity: 1,
+                transform: 'translate3d(0, -12vh, 0) rotate(0deg)',
+              },
+              {
+                offset: 0.8,
+                opacity: 1,
+              },
+              {
+                opacity: 0,
+                transform: `translate3d(${particle.driftX}, 105vh, 0) rotate(720deg)`,
+              },
+            ],
+            {
+              duration: particle.durationMs,
+              delay: particle.delayMs,
+              easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+              fill: 'forwards',
+            },
+          ),
+        );
+      } else {
+        child.classList.add('animate-confetti-fall');
+      }
+    });
+
+    return () => {
+      animations.forEach((anim) => anim.cancel());
+    };
+  }, [event]);
+
   if (!event) return null;
 
   const taskWord = event.count === 1 ? 'task' : 'tasks';
@@ -234,10 +333,11 @@ export function CelebrationToast({ event, onDismiss }: CelebrationToastProps) {
 
   return (
     <>
-      {/* Deterministic CSS confetti burst (respects prefers-reduced-motion) */}
+      {/* Deterministic confetti burst */}
       <div
+        ref={confettiRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-50 overflow-hidden motion-reduce:hidden"
+        className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
       >
         {CONFETTI_PARTICLES.map((particle) => {
           const style: CSSProperties & {
@@ -250,14 +350,14 @@ export function CelebrationToast({ event, onDismiss }: CelebrationToastProps) {
             height: `${particle.height}px`,
             backgroundColor: particle.color,
             borderRadius: particle.rounded ? '9999px' : '2px',
-            animationDelay: particle.delay,
+            animationDelay: `${particle.delayMs}ms`,
             '--confetti-x': particle.driftX,
-            '--confetti-duration': particle.duration,
+            '--confetti-duration': `${particle.durationMs}ms`,
           };
           return (
             <span
               key={particle.id}
-              className="animate-confetti-fall absolute opacity-0"
+              className="absolute opacity-0"
               style={style}
             />
           );

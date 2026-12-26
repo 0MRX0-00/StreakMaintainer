@@ -147,7 +147,7 @@ export async function syncNativeDailyReminders(
   settings: ReminderSettings,
   todayLog: DailyLog,
   metrics: StreakMetrics,
-  nowDate: Date = new Date(),
+  nowDate?: Date,
 ): Promise<SyncNativeRemindersResult> {
   if (!isNativeNotificationsRuntime()) {
     return { scheduledCount: 0, nextFireAt: null };
@@ -173,11 +173,12 @@ export async function syncNativeDailyReminders(
       return { scheduledCount: 0, nextFireAt: null };
     }
 
+    // Evaluate schedule after async preflight so near-term alarms don't slip into the past.
     const entries = buildUpcomingReminderSchedule(
       settings,
       todayLog,
       metrics,
-      nowDate,
+      nowDate ?? new Date(),
       DAILY_REMINDER_IDS.length,
     );
 
@@ -189,14 +190,14 @@ export async function syncNativeDailyReminders(
     const channelId = settings.soundEnabled
       ? CHANNEL_SOUND_ID
       : CHANNEL_SILENT_ID;
-    const soundFile =
-      platform === 'android'
-        ? settings.soundEnabled
-          ? REMINDER_SOUND_FILE
-          : SILENT_SOUND_FILE
-        : settings.soundEnabled
-          ? REMINDER_SOUND_FILE
-          : undefined;
+    // On Android 8+ (API 26+), NotificationChannel owns the sound. Passing `sound`
+    // on the notification object triggers `grantUriPermission("com.android.systemui", ...)`
+    // on an `android.resource://` URI in LocalNotificationManager.java, which can fail
+    // on Android 10+ and is ignored by the OS anyway.
+    const iosSoundFile =
+      platform === 'ios' && settings.soundEnabled
+        ? REMINDER_SOUND_FILE
+        : undefined;
 
     const notifications: LocalNotificationSchema[] = entries.map((item) => ({
       id: item.id,
@@ -211,14 +212,26 @@ export async function syncNativeDailyReminders(
         dateKey: item.dateKey,
         type: 'daily-reminder',
       },
-      ...(soundFile ? { sound: soundFile } : {}),
+      ...(iosSoundFile ? { sound: iosSoundFile } : {}),
     }));
 
     await LocalNotifications.schedule({ notifications });
 
+    let scheduledCount = entries.length;
+    try {
+      const pending = await LocalNotifications.getPending();
+      const scheduledIds = new Set<number>(entries.map((entry) => entry.id));
+      const confirmedCount = pending.notifications.filter((n) =>
+        scheduledIds.has(n.id),
+      ).length;
+      scheduledCount = confirmedCount;
+    } catch {
+      // Fallback to entries.length if getPending is unavailable.
+    }
+
     return {
-      scheduledCount: entries.length,
-      nextFireAt: entries[0]?.fireAt ?? null,
+      scheduledCount,
+      nextFireAt: scheduledCount > 0 ? (entries[0]?.fireAt ?? null) : null,
     };
   } catch {
     return { scheduledCount: 0, nextFireAt: null };
