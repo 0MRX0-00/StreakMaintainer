@@ -17,11 +17,13 @@ StreakUp is a minimal, RPG-inspired daily habit tracker built with **React Nativ
 | Package ID | `com.streakup.app` |
 | Min Android | `minSdk 24` (Android 7.0+) |
 | ABIs | Universal (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) |
-| Size | ~`95.4 MiB` (`100,023,085` bytes) |
-| Signing | Debug-signed (local preview) |
-| SHA-256 | `5338E6A645CC2BECE12013D4DDDEE240E0CAFAE3E1DB56B4D2879BBE48467290` |
+| Size | ~`95.5 MiB` (`100,123,276` bytes) |
+| Signing | SHA256withRSA (v1+v2+v3) self-signed |
+| SHA-256 | `EF6EFC66CB463CAEE547819EE6B6CF195D0FF121C0F851BADCE7285F078F1B32` |
 
 **Install & backend note:** Allow installing unknown apps on Android, install the APK, and launch **StreakUp**. This local preview APK is configured for the local Wi-Fi backend `http://10.1.42.37:5000`. To point it to another backend or LAN IP, update `mobile/.env` (`EXPO_PUBLIC_API_URL`) and rebuild with `.\gradlew.bat assembleRelease` inside `mobile/android`.
+
+> **Upgrading from an older build?** If Android reports *"App not installed as package appears to be invalid"*, uninstall any previously installed StreakUp build (`com.streakup.app`) first before installing this re-signed APK.
 
 ---
 
